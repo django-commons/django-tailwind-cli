@@ -15,7 +15,7 @@ import sys
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from types import FrameType
@@ -56,7 +56,7 @@ _WATCH_SPAWN_STAGGER_S = 0.3
 
 
 @contextmanager
-def lifeline(*, inheritable: bool = False) -> Iterator[int]:
+def lifeline(*, inheritable: bool = False) -> Generator[int]:
     """Yield the read end of a pipe whose write end only this process holds.
 
     The read end reaches EOF when the write end closes: on leaving this block, or when this process
@@ -81,7 +81,7 @@ LIFELINE_ENV = "TAILWIND_CLI_LIFELINE_FD"
 
 
 @contextmanager
-def exported_lifeline() -> Iterator[None]:
+def exported_lifeline() -> Generator[None]:
     """Hold an inheritable lifeline whose read end `LIFELINE_ENV` names for child processes.
 
     Django's reloader starts its child with ``close_fds=False``, so the child inherits it.
