@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.10.1 (2026-12-02)
 
 ### 🔧 Technical Improvements
 - **`semver` 3.1.3 is the minimum version.** Older releases carry GHSA-3qgw-g8j9-rcg4, a ReDoS in `Version.bump_build()`. django-tailwind-cli does not call `bump_build()`. The floor keeps the vulnerable release out of a project's environment.
