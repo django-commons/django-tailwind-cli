@@ -234,12 +234,12 @@ def _validate_css_settings() -> None:
         if not isinstance(css_map_raw, (list, tuple)):
             raise ConfigurationError("TAILWIND_CLI_CSS_MAP must be a list or tuple of (source, destination) pairs.")
 
-        css_map: list[tuple[str, str]] | tuple[tuple[str, str], ...] = css_map_raw  # pyright: ignore[reportUnknownVariableType]
+        css_map: list[tuple[str, str]] | tuple[tuple[str, str], ...] = css_map_raw
         names_seen: set[str] = set()
         dists_seen: set[str] = set()
         for i, entry in enumerate(css_map):
-            # Runtime validation - pyright sees typed entry, but we validate for user input
-            if not isinstance(entry, (list, tuple)) or len(entry) != 2:  # pyright: ignore[reportUnnecessaryIsInstance]
+            # The annotation states a pair, but the setting is user input.
+            if not isinstance(entry, (list, tuple)) or len(entry) != 2:
                 raise ConfigurationError(
                     f"TAILWIND_CLI_CSS_MAP entry {i} must be a (source, destination) pair, got {entry!r}."
                 )

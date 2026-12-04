@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### 🔧 Technical Improvements
+- **ty replaces basedpyright as the type checker.** pre-commit runs the ty version from `uv.lock`, the same one an editor takes from `.venv`. ty reads an unannotated parameter as `Unknown` and checks no argument passed to it. Ruff's `ANN` rules now require annotations, except return types in tests.
+
 ## 4.10.1 (2026-12-02)
 
 ### 🔧 Technical Improvements

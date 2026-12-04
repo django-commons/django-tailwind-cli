@@ -83,7 +83,7 @@ def reset_release_lookup_cache() -> Iterator[None]:
     ``_fetch_latest_version`` is a process-global ``functools.cache``. A test that patches the lookup
     would otherwise read the answer an earlier test's patch gave.
     """
-    from django_tailwind_cli.config import _fetch_latest_version  # pyright: ignore[reportPrivateUsage]
+    from django_tailwind_cli.config import _fetch_latest_version
 
     _fetch_latest_version.cache_clear()
     yield

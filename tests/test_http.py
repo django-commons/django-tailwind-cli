@@ -7,6 +7,7 @@ and the error paths (timeouts, connection failures, HTTP 4xx/5xx, generic URLErr
 
 import socket
 import errno
+from http.client import HTTPMessage
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -28,13 +29,10 @@ def urllib_error(code: int, msg: str, **hdrs: str) -> UrllibHTTPError:
     `fp=None` is not a shortcut: urllib allocates a file object of its own in that case, which is
     exactly the resource `TestTheUrllibErrorIsClosed` is about.
     """
-    return UrllibHTTPError(
-        url="https://example.com",
-        code=code,
-        msg=msg,
-        hdrs=hdrs,  # pyright: ignore[reportArgumentType]
-        fp=None,
-    )
+    headers = HTTPMessage()
+    for name, value in hdrs.items():
+        headers[name] = value
+    return UrllibHTTPError(url="https://example.com", code=code, msg=msg, hdrs=headers, fp=None)
 
 
 class TestFetchRedirectLocation:

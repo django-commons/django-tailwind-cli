@@ -1,4 +1,3 @@
-# pyright: reportUnknownVariableType=false, reportUnknownMemberType=false
 from pathlib import Path
 from typing import Any
 

@@ -54,6 +54,7 @@ dev = [
     "pytest-timeout>=2.3.1",
     "pytest-watcher>=0.4.3",
     "pytest>=8.3.3",
+    "ty>=1.1.0",
 ]
 
 [build-system]
@@ -68,19 +69,17 @@ source = "vcs"
 [tool.hatch.build.targets.sdist]
 exclude = ["AGENTS.md", "CLAUDE.md"]
 
-# basedpyright (also read by pyright)
-[tool.pyright]
-pythonVersion = "3.10"
-typeCheckingMode = "strict"
-venvPath = ".venv"
-venv = "."
-reportPrivateUsage = "warning"
-# strict leaves this at "none", so suppressions outlive the upstream bug they
-# were added for. Fail instead, and they get removed when they stop applying.
-reportUnnecessaryTypeIgnoreComment = "error"
+# ty
+[[tool.ty.overrides]]
+# django-stubs declares the result of @register with `__call__: _C`. ty 1.1.0 binds that
+# attribute like a method, so a keyword call reports `app_configs` as assigned twice.
+# Upstream: https://github.com/astral-sh/ty/issues/3981
+include = ["tests/test_checks.py"]
+rules = { parameter-already-assigned = "ignore" }
 
-[tool.pyright.defineConstant]
-TYPE_CHECKING = true
+[tool.ty.terminal]
+# deprecated and unused-ignore-comment are warnings, and a warning alone exits 0.
+error-on-warning = true
 
 
 # Ruff
@@ -94,6 +93,7 @@ exclude = ["**/migrations/*"]
 [tool.ruff.lint]
 select = [
     "A",   # flake8-builtins
+    "ANN", # flake8-annotations: ty accepts any argument for an unannotated parameter
     "ARG", # flake8-unused-arguments
     "B",   # flake8-bugbear
     "C4",  # flake8-comprehensions
@@ -114,6 +114,8 @@ ignore = [
     "FBT003",
     # Ignore complexity
     "C901",
+    # Any is deliberate where it appears, e.g. the **kwargs of a system check
+    "ANN401",
 ]
 unfixable = [
     # Don't touch unused imports
@@ -129,7 +131,7 @@ known-first-party = ["django_tailwind_cli"]
 ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*" = ["PLR2004", "S101", "TID252", "ARG001", "FBT001"]
+"tests/**/*" = ["PLR2004", "S101", "TID252", "ARG001", "FBT001", "ANN201", "ANN202"]
 "tests/snapshots/*" = ["ALL"]
 "**/migrations/*" = ["ALL"]
 

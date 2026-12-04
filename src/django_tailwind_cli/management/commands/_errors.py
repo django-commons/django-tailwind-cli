@@ -64,7 +64,7 @@ def handle_command_errors(func: Callable[..., Any]) -> Callable[..., Any]:
 
     # An explicit marker, so the test that pins "every command is decorated" can look for this
     # decorator rather than for any wrapping at all — click.pass_context wraps too.
-    wrapper.handles_command_errors = True  # pyright: ignore[reportAttributeAccessIssue]
+    wrapper.handles_command_errors = True  # ty: ignore[missing-attribute]
     return wrapper
 
 

@@ -45,7 +45,13 @@ repos:
       - id: uv-audit
         args: [--preview-features, audit-command]
 
-  - repo: https://github.com/DetachHead/basedpyright-pre-commit-mirror
-    rev: 1.40.2
+  # A local hook runs the ty from uv.lock, the same version an editor takes from .venv.
+  # ty checks the whole project, so filenames are not passed.
+  - repo: local
     hooks:
-    - id: basedpyright
+    - id: ty
+      name: ty
+      entry: uv run --locked ty check
+      language: system
+      pass_filenames: false
+      always_run: true

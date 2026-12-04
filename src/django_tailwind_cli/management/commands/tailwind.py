@@ -44,7 +44,7 @@ from django_tailwind_cli.management.commands._guides import (
 # django-click leaves out of Django's command contract — the system checks among them — is restored
 # in _group.py, so nothing about it leaks into this module.
 @group(version=__version__)
-def app():
+def app() -> None:
     """Tailwind CSS integration for Django projects.
 
     This command provides seamless integration between Django and Tailwind CSS,
@@ -154,7 +154,7 @@ def build(*, force: bool, verbose: bool, minify: bool | None) -> None:  # noqa: 
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed watch information and diagnostics.")
 @click.option("--noreload", "no_reloader", is_flag=True, help="Disable auto-reload on Python file changes.")
 @handle_command_errors
-def watch(*, verbose: bool, no_reloader: bool):
+def watch(*, verbose: bool, no_reloader: bool) -> None:
     """Start Tailwind CSS in watch mode for development.
 
     \b
@@ -234,7 +234,7 @@ def _run_watch_loop_in_reloader_child(*, verbose: bool) -> None:
 
 @app.command(name="download_cli")
 @handle_command_errors
-def download_cli():
+def download_cli() -> None:
     """Download the Tailwind CSS CLI binary.
 
     This command downloads the standalone Tailwind CSS CLI binary for your
@@ -275,7 +275,7 @@ def download_cli():
 
 @app.command(name="config")
 @handle_command_errors
-def show_config():
+def show_config() -> None:
     """Show current Tailwind CSS configuration.
 
     This command displays the current configuration settings and their values,
@@ -306,7 +306,7 @@ def show_config():
 
 @app.command(name="setup")
 @handle_command_errors
-def setup_guide():
+def setup_guide() -> None:
     """Guided setup for django-tailwind-cli.
 
     Walks the setup in order and stops at the first blocker with instructions
@@ -465,7 +465,7 @@ def setup_guide():
 
 @app.command(name="troubleshoot")
 @handle_command_errors
-def troubleshoot():
+def troubleshoot() -> None:
     """Troubleshooting guide for common issues.
 
     This command provides solutions for the most common issues encountered
@@ -497,7 +497,7 @@ def troubleshoot():
 
 @app.command(name="optimize")
 @handle_command_errors
-def show_performance_tips():
+def show_performance_tips() -> None:
     """Performance optimization tips and best practices.
 
     This command provides detailed guidance on optimizing your Tailwind CSS
@@ -529,7 +529,7 @@ def show_performance_tips():
 
 @app.command(name="remove_cli")
 @handle_command_errors
-def remove_cli():
+def remove_cli() -> None:
     """Remove the Tailwind CSS CLI and any downloaded daisyUI bundles."""
     c = get_config()
 
@@ -567,7 +567,7 @@ def remove_cli():
 # Runs only this server command, for the subprocess `tailwind runserver` starts. Not public.
 @click.option("--server-command", type=click.Choice(["runserver", "runserver_plus"]), hidden=True)
 @click.pass_context
-def runserver(ctx: click.Context, *, force_default_runserver: bool, server_command: str | None):
+def runserver(ctx: click.Context, *, force_default_runserver: bool, server_command: str | None) -> None:
     """Run Django development server with Tailwind CSS watch mode.
 
     Combines `tailwind watch` and Django's runserver in one terminal, with

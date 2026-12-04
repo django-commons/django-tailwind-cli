@@ -49,10 +49,10 @@ src/django_tailwind_cli/
   automatic source detection from `BASE_DIR`. `@source` adds paths; only `source(none)` disables
   automatic detection in favor of explicitly registered sources.
 - **`mise run build-docs` fails on any Sphinx warning**, which is how a dead cross-reference or a moved `literalinclude` target gets caught — a plain build reports both as warnings and publishes regardless. `docs/conf.py` suppresses only `misc.highlighting_failure`, the class Pygments raises on Tailwind 4 at-rules.
-- **`mise run lint` only sees git-tracked files.** It is `pre-commit run --all-files`, and
-  pre-commit's idea of "all files" is what git knows about — a new module that has never been
-  `git add`ed is skipped silently, basedpyright included, and the run still reports green. `git add`
-  a new file before believing a lint result about it.
+- **`mise run lint` passes only git-tracked files to its hooks.** It is `pre-commit run --all-files`,
+  and pre-commit's idea of "all files" is what git knows about. Ruff skips a module that was never
+  `git add`ed, and the run still reports green. `git add` a new file before believing a lint result
+  about it. The ty hook is the exception: it checks the whole project, tracked or not.
 - **The README is a docs page.** `docs/index.md` includes it verbatim, so a README edit is a
   documentation edit and has to hold up in both places.
 - **Supported versions are asserted in three places** — `pyproject.toml` classifiers, `tox.ini`, and

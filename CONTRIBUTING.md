@@ -55,7 +55,7 @@ mise run bootstrap
 ```bash
 mise run test        # pytest with coverage on the default interpreter
 mise run test-all    # the full Python/Django matrix via tox
-mise run lint        # pre-commit: ruff, basedpyright, uv-audit, upgrade hooks
+mise run lint        # pre-commit: ruff, ty, uv-audit, upgrade hooks
 ```
 
 `mise run test` and `mise run lint` both have to pass before a pull request is ready. `test-all`
@@ -131,7 +131,7 @@ release rather than shipping empty notes.
 Fork the repository and work on a feature branch. Add tests for new behaviour and update the
 documentation when the change is user-facing — `docs/` is published to
 [Read the Docs](https://django-tailwind-cli.rtfd.io/), and the README is its landing page. New code
-carries type hints; `basedpyright` runs in strict mode. CI runs the same pre-commit hooks that
+carries type hints, and `ty` checks them. CI runs the same pre-commit hooks that
 `mise run lint` runs, so checking locally first saves you a red pipeline.
 
 ## License

@@ -3,7 +3,6 @@
 This file replaces test_management_commands.py to fix hanging/slowness issues
 by implementing better mocking strategies, timeouts, and process management.
 """
-# pyright: reportPrivateUsage=false
 
 import os
 import sys

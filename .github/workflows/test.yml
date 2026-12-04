@@ -56,9 +56,7 @@ jobs:
           key: uv-${{ runner.os }}-lint-${{ hashFiles('uv.lock') }}
           restore-keys: uv-${{ runner.os }}-lint-
 
-      # basedpyright resolves imports through .venv (see [tool.pyright] in
-      # pyproject.toml). Without this step it reports every import as missing,
-      # which is why the original pre-commit job was dropped back in 2022.
+      # The ty hook resolves imports from this environment.
       # --locked, unlike `mise run bootstrap`: a uv.lock that has drifted from
       # pyproject.toml should fail the job, not be silently re-resolved into
       # something uv-audit then audits instead of the committed lock.

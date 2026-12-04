@@ -3,7 +3,6 @@
 These tests exercise command workflows and file operations with stubbed downloads and subprocesses.
 They do not run the real Tailwind compiler.
 """
-# pyright: reportPrivateUsage=false
 
 import contextlib
 import io
