@@ -15,12 +15,6 @@ repos:
       - id: check-symlinks
       - id: check-json
 
-  - repo: https://github.com/charliermarsh/ruff-pre-commit
-    rev: "v0.15.10"
-    hooks:
-      - id: ruff
-      - id: ruff-format
-
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.21.2
     hooks:
@@ -45,10 +39,23 @@ repos:
       - id: uv-audit
         args: [--preview-features, audit-command]
 
-  # A local hook runs the ty from uv.lock, the same version an editor takes from .venv.
-  # ty checks the whole project, so filenames are not passed.
+  # Local hooks run ruff and ty from uv.lock, the versions an editor and `uv run` take from .venv.
   - repo: local
     hooks:
+    # --force-exclude: pre-commit names each file, which bypasses ruff's exclude otherwise.
+    - id: ruff-check
+      name: ruff check
+      entry: uv run --locked ruff check --force-exclude
+      language: system
+      types_or: [python, pyi]
+      require_serial: true
+    - id: ruff-format
+      name: ruff format
+      entry: uv run --locked ruff format --force-exclude
+      language: system
+      types_or: [python, pyi]
+      require_serial: true
+    # ty checks the whole project, so filenames are not passed.
     - id: ty
       name: ty
       entry: uv run --locked ty check

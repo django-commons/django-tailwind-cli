@@ -32,6 +32,15 @@ run = "uv sync --all-extras --upgrade"
 description = "Run pre-commit on all files"
 run = "pre-commit run --all-files"
 
+[tasks.check]
+description = "Run ruff and ty from uv.lock on the whole project"
+# Unlike `lint`, this also covers files git does not track yet.
+run = [
+  "uv run --locked ruff check .",
+  "uv run --locked ruff format --check .",
+  "uv run --locked ty check",
+]
+
 [tasks.test]
 description = "Run pytest with coverage"
 # Dev mode, matching tox.ini: without it Python ignores ResourceWarning outright, so an unclosed

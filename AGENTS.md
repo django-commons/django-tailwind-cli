@@ -53,6 +53,9 @@ src/django_tailwind_cli/
   and pre-commit's idea of "all files" is what git knows about. Ruff skips a module that was never
   `git add`ed, and the run still reports green. `git add` a new file before believing a lint result
   about it. The ty hook is the exception: it checks the whole project, tracked or not.
+- **Run ruff and ty through `uv run` or `mise run check`, never bare.** A bare `ruff` or `ty`
+  resolves through `PATH` and can be another version than `uv.lock` pins. pre-commit and CI run
+  the locked one, and editor extensions find it in `.venv`.
 - **The README is a docs page.** `docs/index.md` includes it verbatim, so a README edit is a
   documentation edit and has to hold up in both places.
 - **Supported versions are asserted in three places** — `pyproject.toml` classifiers, `tox.ini`, and

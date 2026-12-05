@@ -56,6 +56,7 @@ mise run bootstrap
 mise run test        # pytest with coverage on the default interpreter
 mise run test-all    # the full Python/Django matrix via tox
 mise run lint        # pre-commit: ruff, ty, uv-audit, upgrade hooks
+mise run check       # ruff and ty alone, on tracked and untracked files
 ```
 
 `mise run test` and `mise run lint` both have to pass before a pull request is ready. `test-all`
