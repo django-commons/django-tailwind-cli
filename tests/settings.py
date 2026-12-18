@@ -15,6 +15,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.messages",
     "django_tailwind_cli",
+    # Provides fake_devserver, a stand-in for a third-party development server command.
+    "tests.devserver",
 ]
 
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3"}}

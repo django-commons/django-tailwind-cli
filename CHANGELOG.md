@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### ✨ New Features
+- **`tailwind runserver` starts any management command as its server.** `--server-command NAME` or the `TAILWIND_CLI_SERVER_COMMAND` setting selects it, for example `dev` from dj-spry. An unknown name stops the command before anything starts. A server that replaces its process with exec still ends when `tailwind runserver` is killed. ([#254](https://github.com/django-commons/django-tailwind-cli/issues/254))
+
 ### 🔧 Technical Improvements
 - **ty replaces basedpyright as the type checker.** pre-commit runs the ty version from `uv.lock`, the same one an editor takes from `.venv`. ty reads an unannotated parameter as `Unknown` and checks no argument passed to it. Ruff's `ANN` rules now require annotations, except return types in tests.
 - **ruff runs from `uv.lock` as well.** Local pre-commit hooks replace the ruff-pre-commit mirror, whose pinned revision lagged behind. `mise run check` runs ruff and ty without pre-commit.

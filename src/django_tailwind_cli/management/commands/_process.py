@@ -54,6 +54,11 @@ _BUN_NOISE = re.compile(
 # without being noticeable in interactive use.
 _WATCH_SPAWN_STAGGER_S = 0.3
 
+# How long a managed process gets between SIGTERM and SIGKILL.
+_TERMINATE_TIMEOUT_S = 5
+# Shorter than _TERMINATE_TIMEOUT_S, so the watchdog kills its server before it is killed itself.
+_WATCHDOG_KILL_AFTER_S = _TERMINATE_TIMEOUT_S - 2
+
 
 @contextmanager
 def lifeline(*, inheritable: bool = False) -> Generator[int]:
@@ -131,6 +136,59 @@ def stop_with_lifeline() -> None:
         os.kill(os.getpid(), signal.SIGTERM)
 
     threading.Thread(target=wait, daemon=True).start()
+
+
+def run_server_with_watchdog(cmd: list[str]) -> None:
+    """Run the server command ``cmd`` as a child, end it on SIGTERM or lifeline EOF, and exit like it.
+
+    `tailwind runserver` runs this module as a script for every server but runserver and runserver_plus.
+
+    A server that replaces its process with exec, as dj-spry does, loses the thread
+    `stop_with_lifeline` starts. This process keeps that thread and sends the child SIGTERM, then
+    SIGKILL after `_WATCHDOG_KILL_AFTER_S`. The child stays in this process group, so Ctrl+C reaches
+    it directly and a debugger in it keeps the terminal.
+    """
+    process: subprocess.Popen[Any] | None = None
+    stop_requested = False
+
+    def stop(_signum: int, _frame: FrameType | None) -> None:
+        nonlocal stop_requested
+        stop_requested = True
+        if process is not None:
+            _terminate_then_kill(process)
+
+    # Installed before the spawn: a SIGTERM in between would otherwise end this process alone.
+    signal.signal(signal.SIGTERM, stop)
+    stop_with_lifeline()
+    # The child gets no lifeline. Its descriptor is not passed on, so the variable would name nothing.
+    env = {key: value for key, value in os.environ.items() if key != LIFELINE_ENV}
+    process = subprocess.Popen(cmd, env=env)
+    # Ignored only after the spawn, because the child would inherit an ignored SIGINT.
+    # Ctrl+C signals the whole process group. The child decides how to end, and this process waits.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    if stop_requested:
+        _terminate_then_kill(process)
+
+    returncode = process.wait()
+    if returncode < 0:
+        # Ended by a signal: end the same way, so `tailwind runserver` reads it as a shutdown.
+        # SIGKILL cannot have a handler, so it needs no reset.
+        if -returncode != signal.SIGKILL:
+            signal.signal(-returncode, signal.SIG_DFL)
+        os.kill(os.getpid(), -returncode)
+    if returncode:
+        raise SystemExit(returncode)
+
+
+def _terminate_then_kill(process: subprocess.Popen[Any]) -> None:
+    """Send ``process`` SIGTERM now and SIGKILL after `_WATCHDOG_KILL_AFTER_S` if it still runs.
+
+    `Popen.send_signal` skips a process that has exited, so neither call needs a guard.
+    """
+    process.terminate()
+    timer = threading.Timer(_WATCHDOG_KILL_AFTER_S, process.kill)
+    timer.daemon = True
+    timer.start()
 
 
 def _is_bun_noise(line: str) -> bool:
@@ -226,7 +284,7 @@ class _BaseProcessManager:
                 # Process might have already exited
                 pass
         # One deadline for all of them, so N stubborn processes take 5 seconds, not 5 * N.
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + _TERMINATE_TIMEOUT_S
         for process in running:
             try:
                 try:
@@ -394,3 +452,7 @@ class MultiWatchProcessManager(_BaseProcessManager):
             self._cleanup_processes()
         if self.failure:
             raise CommandError(self.failure)
+
+
+if __name__ == "__main__":
+    run_server_with_watchdog(sys.argv[1:])
