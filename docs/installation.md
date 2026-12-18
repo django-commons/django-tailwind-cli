@@ -84,9 +84,14 @@ Install the extra to use `runserver_plus` and its Werkzeug debugger:
 python -m pip install "django-tailwind-cli[django-extensions]"
 ```
 
-Add `django_extensions` to `INSTALLED_APPS`. `tailwind runserver` then selects `runserver_plus`
-automatically. Pass `--force-default-runserver` when you want Django's standard server instead;
-see [runserver](usage.md#runserver) for forwarded options.
+Add `django_extensions` to `INSTALLED_APPS` and select `runserver_plus` as the server:
+
+```python
+TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"
+```
+
+Up to 4.11, `tailwind runserver` selects `runserver_plus` without the setting.
+[runserver](usage.md#runserver) describes the deprecation and the forwarded options.
 
 ### A system-installed Tailwind CSS CLI
 

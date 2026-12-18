@@ -1,19 +1,17 @@
 """`tailwind` management command."""
 
-import importlib.util
 import os
 import sys
 import time
 from pathlib import Path
 
 import click
-from django.apps import apps
 from django.conf import settings
 from django.core.management import execute_from_command_line, get_commands
 from django.core.management.base import CommandError
 
 from django_tailwind_cli import __version__
-from django_tailwind_cli.config import get_config, get_server_command
+from django_tailwind_cli.config import default_server_command, get_config, get_server_command
 from django_tailwind_cli.management.commands._group import group
 from django_tailwind_cli.management.commands._errors import handle_command_errors
 from django_tailwind_cli.management.commands._build import (
@@ -554,10 +552,8 @@ def remove_cli() -> None:
         click.secho(f"Tailwind CSS CLI not found at '{c.cli_path}'.", fg="red")
 
 
-def _validate_server_command(name: str, source: str, *, force_default_runserver: bool) -> None:
+def _validate_server_command(name: str, source: str) -> None:
     """Raise CommandError unless `name` is a management command `tailwind runserver` can start."""
-    if force_default_runserver:
-        raise CommandError(f"--force-default-runserver conflicts with {source} = '{name}'. Use one of them, not both.")
     if not name:
         raise CommandError(f"{source} must not be empty. Remove it to let `tailwind runserver` pick the server.")
     if name not in get_commands():
@@ -576,7 +572,7 @@ def _validate_server_command(name: str, source: str, *, force_default_runserver:
 @click.option(
     "--force-default-runserver",
     is_flag=True,
-    help="Force vanilla runserver even if django-extensions is installed.",
+    help="Deprecated: use --server-command runserver. From 4.12.0, runserver is the default.",
 )
 @click.option(
     "--server-command",
@@ -596,10 +592,10 @@ def runserver(
     """Run Django development server with Tailwind CSS watch mode.
 
     Combines `tailwind watch` and Django's runserver in one terminal, with
-    signal-clean shutdown of both processes on Ctrl+C. If `django_extensions` is
-    in INSTALLED_APPS and `werkzeug` is installed, `runserver_plus` is used by default — pass
-    `--force-default-runserver` to opt out. `--server-command NAME` or the
-    TAILWIND_CLI_SERVER_COMMAND setting starts another management command instead.
+    signal-clean shutdown of both processes on Ctrl+C. `--server-command NAME` or the
+    TAILWIND_CLI_SERVER_COMMAND setting starts another management command, such as
+    runserver_plus. Up to 4.11, runserver_plus is the default when `django_extensions` is in
+    INSTALLED_APPS and `werkzeug` is installed. From 4.12.0, the default is runserver.
 
     \b
     All positional arguments and options other than `--force-default-runserver`
@@ -627,13 +623,27 @@ def runserver(
         execute_from_command_line([sys.argv[0], run_server_command, *ctx.args])
         return
 
+    if force_default_runserver:
+        click.secho(
+            "--force-default-runserver is deprecated. Use --server-command runserver. "
+            "From 4.12.0, runserver is the default and the option has no effect.",
+            fg="yellow",
+            err=True,
+        )
+        # The flag is the deprecated spelling of --server-command runserver.
+        if server_command not in (None, "runserver"):
+            raise CommandError(
+                f"--force-default-runserver conflicts with --server-command {server_command}. Use one of them."
+            )
+        server_command = "runserver"
+
     if server_command is None:
         server_command = get_server_command()
         source = "TAILWIND_CLI_SERVER_COMMAND"
     else:
         source = "--server-command"
     if server_command is not None:
-        _validate_server_command(server_command, source, force_default_runserver=force_default_runserver)
+        _validate_server_command(server_command, source)
 
     # Both commands below are `python manage.py ...` run from BASE_DIR. Without that file the
     # subprocesses start, fail, and report a returncode — after this command has already claimed
@@ -648,14 +658,9 @@ def runserver(
             "  python manage.py runserver"
         )
 
-    # runserver_plus exists only with django_extensions in INSTALLED_APPS, and it needs werkzeug.
-    use_plus = (
-        apps.is_installed("django_extensions") and importlib.util.find_spec("werkzeug") and not force_default_runserver
-    )
-
     watch_cmd = [sys.executable, "manage.py", "tailwind", "watch"]
     # Django's runserver runs the system checks itself.
-    server_command = server_command or ("runserver_plus" if use_plus else "runserver")
+    server_command = server_command or default_server_command()
     if server_command in ("runserver", "runserver_plus"):
         # After "--", the subprocess's click forwards every argument without parsing it again.
         server_cmd = [
