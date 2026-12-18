@@ -9,6 +9,9 @@
 - **`tailwind runserver` stops picking `runserver_plus` on its own in 4.12.0.** Today it starts `runserver_plus` when `django_extensions` is in `INSTALLED_APPS` and `werkzeug` is installed. From 4.12.0 it starts `runserver` unless `TAILWIND_CLI_SERVER_COMMAND` or `--server-command` names another command. The system check `django_tailwind_cli.W004` reports affected projects. Set `TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"` to keep the current server.
 - **`--force-default-runserver` is deprecated.** Use `--server-command runserver`. From 4.12.0 the option has no effect.
 
+### 🐛 Bug Fixes
+- **`tailwind runserver` prints each system check warning once.** It used to appear up to four times, and `tailwind watch` printed it twice. The server command now runs the checks, as it does without `tailwind runserver`, and `--skip-checks` reaches it. A failing check no longer stops `tailwind runserver` before it starts. Django's runserver reports it and waits for a fix, as a plain `manage.py runserver` does.
+
 ### 📚 Documentation
 - **The sidebar groups the pages into Guides, Reference and Project.** A Home entry at the top leads back to the start page.
 

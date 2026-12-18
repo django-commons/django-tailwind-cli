@@ -485,6 +485,8 @@ time.sleep(30)
 # Starts from tests.settings, as the suite does, and points the project at its directory like
 # `tmp_project`. `_CSS_MAP_ENV` adds an admin/web `TAILWIND_CLI_CSS_MAP`.
 _CSS_MAP_ENV = "TEST_TAILWIND_CLI_CSS_MAP"
+# Puts the source CSS into STATICFILES_DIRS, which raises django_tailwind_cli.W001.
+_WARNING_ENV = "TEST_TAILWIND_CLI_WARNING"
 _MANAGE_PY = f"""\
 import os
 import sys
@@ -501,6 +503,8 @@ settings.TAILWIND_CLI_PATH = base / "tailwindcss"
 settings.TAILWIND_CLI_VERSION = "4.0.0"
 if os.environ.get("{_CSS_MAP_ENV}"):
     settings.TAILWIND_CLI_CSS_MAP = [("admin.css", "admin.output.css"), ("web.css", "web.output.css")]
+if os.environ.get("{_WARNING_ENV}"):
+    settings.TAILWIND_CLI_SRC_CSS = base / "assets" / "source.css"
 django.setup()
 
 from django_tailwind_cli.management.commands import _process
@@ -515,7 +519,13 @@ _SHELL_PARENT = [sys.executable, "-c", "import subprocess, sys; subprocess.run(s
 
 
 def _start_manage_py(
-    tmp_path: Path, args: list[str], *, multi: bool = False, parent: list[str] | None = None, **popen_kwargs: Any
+    tmp_path: Path,
+    args: list[str],
+    *,
+    multi: bool = False,
+    warning: bool = False,
+    parent: list[str] | None = None,
+    **popen_kwargs: Any,
 ) -> subprocess.Popen[Any]:
     """Run `_MANAGE_PY` with ``args`` in ``tmp_path``, below ``parent`` if given."""
     manage_py = tmp_path / "manage.py"
@@ -529,6 +539,8 @@ def _start_manage_py(
     }
     if multi:
         env[_CSS_MAP_ENV] = "1"
+    if warning:
+        env[_WARNING_ENV] = "1"
     return subprocess.Popen(
         [*(parent or []), sys.executable, str(manage_py), *args], cwd=tmp_path, env=env, **popen_kwargs
     )
@@ -688,6 +700,56 @@ def test_a_server_that_ignores_sigterm_ends_with_tailwind_runserver(tmp_path: Pa
             os.killpg(process.pid, signal.SIGKILL)
         process.wait()
         process.stdout.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize(
+    "args,ready_line",
+    [
+        (["tailwind", "watch"], None),
+        (["tailwind", "watch", "--noreload"], None),
+        (_RUNSERVER, b"Quit the server with"),
+        (_CUSTOM_SERVER, b"fake_devserver ready"),
+    ],
+    ids=["watch", "noreload", "runserver", "custom-server"],
+)
+def test_a_system_check_warning_appears_once(tmp_path: Path, args: list[str], ready_line: bytes | None):
+    """Each warning appears once, though the watcher and the server run in several processes."""
+    install_stdin_wait_cli(tmp_path / "tailwindcss")
+    pid_file = tmp_path / "assets" / "css" / "tailwind.css"
+    terminal_read, terminal_write = os.pipe()
+    process = _start_manage_py(
+        tmp_path,
+        args,
+        warning=True,
+        stdin=terminal_read,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    os.close(terminal_read)
+    assert process.stdout is not None
+    output = b""
+    try:
+        if ready_line:
+            for line in process.stdout:
+                output += line
+                if ready_line in line:
+                    break
+            else:
+                pytest.fail(f"The server did not start:\n{output.decode()}")
+        # The watcher runs the checks before it starts the CLI.
+        _wait_for(lambda: pid_file.exists() and pid_file.read_text() != "", "the watcher to start")
+    finally:
+        os.close(terminal_write)
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        output += process.stdout.read()
+        process.wait()
+        process.stdout.close()
+
+    assert output.count(b"django_tailwind_cli.W001") == 1, output.decode()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")

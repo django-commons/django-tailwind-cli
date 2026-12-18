@@ -292,6 +292,7 @@ TAILWIND_CLI_SERVER_COMMAND = "dev"
 ```
 
 The command must exist in the project, so the app that provides it belongs in `INSTALLED_APPS`.
+The server command runs the system checks, as it does on its own. `--skip-checks` is passed on to it.
 
 ## Configuration Patterns
 

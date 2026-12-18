@@ -113,14 +113,21 @@ class TailwindCommand(click.Command):
     callback has returned, so checks hung off the callback also ran for ``tailwind build --help``.
     Django never checks for a help screen, and a project whose checks fail is exactly when someone
     reaches for it.
+
+    ``checks_when`` decides per invocation. A command whose checks another process runs returns
+    False, so each warning is printed once.
     """
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(
+        self, *args: Any, checks_when: Callable[[click.Context], bool] = lambda _ctx: True, **kwargs: Any
+    ) -> None:
         super().__init__(*args, **kwargs)
+        self.checks_when = checks_when
         self.params.append(click.Option(["--skip-checks"], **_SKIP_CHECKS_OPTION))
 
     def invoke(self, ctx: click.Context) -> Any:
-        run_system_checks()
+        if self.checks_when(ctx):
+            run_system_checks()
         return super().invoke(ctx)
 
 

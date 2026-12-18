@@ -363,9 +363,17 @@ class TestProcessManagementCommands:
         mock_instance.start_concurrent_processes.assert_called_once()
         watch_cmd, server_cmd = mock_instance.start_concurrent_processes.call_args.args
         # Watch cmd is unchanged
-        assert watch_cmd[-3:] == ["manage.py", "tailwind", "watch"]
+        assert watch_cmd[-4:] == ["manage.py", "tailwind", "watch", "--skip-checks"]
         # Server cmd ends with the runserver target, then "--" and the user's argv in order
         assert server_cmd[-5:] == ["runserver", "--", "8080", "--noreload", "--nothreading"]
+
+    @pytest.mark.timeout(3)
+    @pytest.mark.parametrize("server_command", ["runserver", "fake_devserver"])
+    def test_runserver_forwards_skip_checks_to_the_server(self, server_command: str):
+        """The server runs the system checks, so --skip-checks is its option."""
+        call_command("tailwind", "runserver", "--server-command", server_command, "8080", "--skip-checks")
+
+        assert self._spawned_server() == [server_command, "8080", "--skip-checks"]
 
     @pytest.mark.timeout(3)
     @pytest.mark.usefixtures("django_extensions_installed")

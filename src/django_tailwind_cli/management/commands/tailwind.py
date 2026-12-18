@@ -149,7 +149,14 @@ def build(*, force: bool, verbose: bool, minify: bool | None) -> None:  # noqa: 
         )
 
 
-@app.command()
+def _in_reloader_child() -> bool:
+    from django.utils import autoreload
+
+    return os.environ.get(autoreload.DJANGO_AUTORELOAD_ENV) == "true"
+
+
+# Django's reloader runs `tailwind watch` again in a child process, and only the child checks.
+@app.command(checks_when=lambda ctx: ctx.params["no_reloader"] or _in_reloader_child())
 @click.option("--verbose", "-v", is_flag=True, help="Show detailed watch information and diagnostics.")
 @click.option("--noreload", "no_reloader", is_flag=True, help="Disable auto-reload on Python file changes.")
 @handle_command_errors
@@ -204,7 +211,7 @@ def watch(*, verbose: bool, no_reloader: bool) -> None:
 
     from django.utils import autoreload
 
-    if os.environ.get(autoreload.DJANGO_AUTORELOAD_ENV) == "true":
+    if _in_reloader_child():
         autoreload.run_with_reloader(_run_watch_loop_in_reloader_child, verbose=verbose)
         return
 
@@ -563,7 +570,10 @@ def _validate_server_command(name: str, source: str) -> None:
         )
 
 
+# A plain click.Command: the server command runs the checks, as it does without `tailwind runserver`,
+# and --skip-checks reaches it with the other arguments. Django's runserver checks after each reload.
 @app.command(
+    cls=click.Command,
     context_settings={
         "ignore_unknown_options": True,
         "allow_extra_args": True,
@@ -658,8 +668,8 @@ def runserver(
             "  python manage.py runserver"
         )
 
-    watch_cmd = [sys.executable, "manage.py", "tailwind", "watch"]
-    # Django's runserver runs the system checks itself.
+    # The checks would otherwise print once more from the watcher.
+    watch_cmd = [sys.executable, "manage.py", "tailwind", "watch", "--skip-checks"]
     server_command = server_command or default_server_command()
     if server_command in ("runserver", "runserver_plus"):
         # After "--", the subprocess's click forwards every argument without parsing it again.
@@ -668,7 +678,6 @@ def runserver(
             "manage.py",
             "tailwind",
             "runserver",
-            "--skip-checks",
             "--run-server-command",
             server_command,
             "--",

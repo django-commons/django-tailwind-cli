@@ -493,12 +493,14 @@ def test_group_options_are_spelled_back_as_argv():
     assert kwargs == {}
 
 
-def test_every_subcommand_is_a_tailwind_command():
+def test_every_subcommand_but_runserver_is_a_tailwind_command():
     """The system checks hang off `TailwindCommand`, installed via click's `Group.command_class`.
 
     That attribute arrived in click 8.0. On an older click every subcommand would quietly be a
     plain `click.Command` and the checks would stop running with nothing to show for it, which is
     why `click>=8.0` is declared rather than left to django-click's `click>=7.1`.
+
+    `runserver` is a plain `click.Command` on purpose: its server command runs the checks.
     """
     assert app.commands
-    assert [c for c in app.commands.values() if not isinstance(c, TailwindCommand)] == []
+    assert [name for name, c in app.commands.items() if not isinstance(c, TailwindCommand)] == ["runserver"]
