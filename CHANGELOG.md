@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.11.0 (2026-12-18)
 
 ### ✨ New Features
 - **`tailwind runserver` starts any management command as its server.** `--server-command NAME` or the `TAILWIND_CLI_SERVER_COMMAND` setting selects it, for example `dev` from dj-spry. An unknown name stops the command before anything starts. A server that replaces its process with exec still ends when `tailwind runserver` is killed. ([#254](https://github.com/django-commons/django-tailwind-cli/issues/254))
