@@ -48,9 +48,11 @@ python manage.py tailwind watch --noreload
 
 Run `python manage.py tailwind runserver` to start the Django debug server in parallel to a tailwind watcher process. If `django_extensions` is in `INSTALLED_APPS` and `werkzeug` is installed, `runserver_plus` is used automatically. Otherwise the vanilla `runserver` command runs.
 
+`--server-command NAME` starts another management command as the server, for example `dev` from [dj-spry](https://github.com/adamghill/dj-spry). The [`TAILWIND_CLI_SERVER_COMMAND`](settings.md#tailwind_cli_server_command) setting makes that choice for the whole project. The option takes precedence over the setting, and both take precedence over the automatic choice. A name that is not a management command of the project is an error.
+
 Both halves are started as `python manage.py …` from `BASE_DIR`, so this command needs a `manage.py` there and refuses to start without one. Projects that keep it elsewhere run the two halves separately: `tailwind watch` in one terminal, `manage.py runserver` in another.
 
-This command is a transparent passthrough wrapper: **every** positional argument and option other than the tailwind-specific `--force-default-runserver` is forwarded verbatim to the underlying server command. That includes flags the wrapper itself does not know about (e.g. `runserver_plus`'s `--extra-file`, `--reloader-interval`, `--browser`, `--exclude-pattern`, …).
+This command is a transparent passthrough wrapper: **every** positional argument and option other than the tailwind-specific `--force-default-runserver` and `--server-command` is forwarded verbatim to the underlying server command. That includes flags the wrapper itself does not know about (e.g. `runserver_plus`'s `--extra-file`, `--reloader-interval`, `--browser`, `--exclude-pattern`, …).
 
 For the exhaustive list of forwarded flags, run:
 
@@ -74,6 +76,9 @@ python manage.py tailwind runserver --print-sql --ipdb
 
 # Pin to vanilla runserver even with django-extensions installed
 python manage.py tailwind runserver --force-default-runserver
+
+# Run dj-spry's dev server, with its own --watch flag forwarded
+python manage.py tailwind runserver --server-command dev --watch ../shared
 ```
 
 ### download_cli

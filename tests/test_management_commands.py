@@ -295,6 +295,14 @@ class TestProcessManagementCommands:
         # Mock importlib checks for django-extensions
         self.mock_find_spec = mocker.patch("importlib.util.find_spec")
 
+    def _spawned_server(self) -> list[str]:
+        """Return the server command the spawned subprocess runs, with its arguments."""
+        _, server_cmd = self.mock_process_manager.return_value.start_concurrent_processes.call_args.args
+        if "--run-server-command" in server_cmd:
+            name = server_cmd[server_cmd.index("--run-server-command") + 1]
+            return [name, *server_cmd[server_cmd.index("--") + 1 :]]
+        return server_cmd[server_cmd.index("manage.py") + 1 :]
+
     @pytest.mark.timeout(3)
     def test_runserver_without_manage_py_says_so_instead_of_spawning(self, tmp_path: Path):
         """Both spawned commands are `python manage.py ...`; without it they fail after the fact."""
@@ -374,9 +382,7 @@ class TestProcessManagementCommands:
 
         call_command("tailwind", "runserver")
 
-        mock_instance = self.mock_process_manager.return_value
-        _, server_cmd = mock_instance.start_concurrent_processes.call_args.args
-        assert server_cmd[server_cmd.index("--server-command") + 1] == "runserver_plus"
+        assert self._spawned_server()[0] == "runserver_plus"
 
     @pytest.mark.timeout(3)
     def test_runserver_needs_django_extensions_in_installed_apps(self):
@@ -389,9 +395,7 @@ class TestProcessManagementCommands:
 
         call_command("tailwind", "runserver")
 
-        mock_instance = self.mock_process_manager.return_value
-        _, server_cmd = mock_instance.start_concurrent_processes.call_args.args
-        assert server_cmd[server_cmd.index("--server-command") + 1] == "runserver"
+        assert self._spawned_server()[0] == "runserver"
 
     @pytest.mark.timeout(3)
     def test_runserver_respects_force_default_runserver(self):
@@ -404,20 +408,87 @@ class TestProcessManagementCommands:
 
         call_command("tailwind", "runserver", "--force-default-runserver")
 
-        mock_instance = self.mock_process_manager.return_value
-        _, server_cmd = mock_instance.start_concurrent_processes.call_args.args
-        assert server_cmd[server_cmd.index("--server-command") + 1] == "runserver"
         # The tailwind-specific flag is never forwarded to Django
-        assert "--force-default-runserver" not in server_cmd
+        assert self._spawned_server() == ["runserver"]
 
     @pytest.mark.timeout(3)
-    def test_runserver_server_command_runs_the_server_with_a_lifeline(self, mocker: MockerFixture):
+    def test_runserver_runs_the_server_command_given_on_the_command_line(self):
+        """--server-command names the command the server subprocess runs, ahead of autodetection."""
+        self.mock_find_spec.return_value = Mock()  # werkzeug and django_extensions look available
+
+        call_command("tailwind", "runserver", "--server-command", "fake_devserver", "8080", "--watch", "src")
+
+        assert self._spawned_server() == ["fake_devserver", "8080", "--watch", "src"]
+
+    @pytest.mark.timeout(3)
+    def test_runserver_runs_the_server_command_from_the_setting(self, settings: LazySettings):
+        """TAILWIND_CLI_SERVER_COMMAND sets the server command for the whole project."""
+        settings.TAILWIND_CLI_SERVER_COMMAND = "fake_devserver"
+
+        call_command("tailwind", "runserver")
+
+        assert self._spawned_server()[0] == "fake_devserver"
+
+    @pytest.mark.timeout(3)
+    def test_runserver_server_command_option_overrides_the_setting(self, settings: LazySettings):
+        """The command line wins over TAILWIND_CLI_SERVER_COMMAND."""
+        settings.TAILWIND_CLI_SERVER_COMMAND = "fake_devserver"
+        self.mock_find_spec.return_value = None
+
+        call_command("tailwind", "runserver", "--server-command", "runserver")
+
+        assert self._spawned_server()[0] == "runserver"
+
+    @pytest.mark.timeout(3)
+    @pytest.mark.parametrize("from_setting", [False, True])
+    def test_runserver_rejects_an_unknown_server_command(self, settings: LazySettings, from_setting: bool):
+        """A misspelled command fails before any subprocess starts, from the option or the setting."""
+        args = []
+        if from_setting:
+            settings.TAILWIND_CLI_SERVER_COMMAND = "no_such_server"
+        else:
+            args += ["--server-command", "no_such_server"]
+
+        with pytest.raises(CommandError, match="no_such_server"):
+            call_command("tailwind", "runserver", *args)
+
+        self.mock_process_manager.assert_not_called()
+
+    @pytest.mark.timeout(3)
+    def test_runserver_rejects_an_empty_server_command_setting(self, settings: LazySettings):
+        """An empty TAILWIND_CLI_SERVER_COMMAND is a mistake, not a request for autodetection."""
+        settings.TAILWIND_CLI_SERVER_COMMAND = ""
+
+        with pytest.raises(CommandError, match="TAILWIND_CLI_SERVER_COMMAND"):
+            call_command("tailwind", "runserver")
+
+        self.mock_process_manager.assert_not_called()
+
+    @pytest.mark.timeout(3)
+    @pytest.mark.parametrize("from_setting", [False, True])
+    def test_runserver_rejects_a_server_command_with_force_default_runserver(
+        self, settings: LazySettings, from_setting: bool
+    ):
+        """--force-default-runserver and a server command contradict each other."""
+        args = ["--force-default-runserver"]
+        if from_setting:
+            settings.TAILWIND_CLI_SERVER_COMMAND = "fake_devserver"
+        else:
+            args += ["--server-command", "fake_devserver"]
+
+        with pytest.raises(CommandError, match="--force-default-runserver"):
+            call_command("tailwind", "runserver", *args)
+
+        self.mock_process_manager.assert_not_called()
+
+    @pytest.mark.timeout(3)
+    def test_runserver_child_mode_runs_the_server_with_a_lifeline(self, mocker: MockerFixture):
         """The server subprocess watches the lifeline, then runs Django's command with the user's argv."""
         calls = Mock()
         mocker.patch("django_tailwind_cli.management.commands.tailwind.stop_with_lifeline", calls.stop_with_lifeline)
         mocker.patch("django_tailwind_cli.management.commands.tailwind.execute_from_command_line", calls.execute)
 
-        call_command("tailwind", "runserver", "--server-command", "runserver_plus", "--", "8080", "--nothreading")
+        call_command("tailwind", "runserver", "--run-server-command", "runserver_plus", "--", "8080", "--nothreading")
 
         # In this order: the server blocks until it exits.
         assert calls.mock_calls == [
@@ -425,6 +496,22 @@ class TestProcessManagementCommands:
             mocker.call.execute([sys.argv[0], "runserver_plus", "8080", "--nothreading"]),
         ]
         self.mock_process_manager.assert_not_called()
+
+    @pytest.mark.timeout(3)
+    def test_runserver_runs_another_server_command_under_a_watchdog(self):
+        """A server from another app may exec, which ends a lifeline thread, so a watchdog process holds it."""
+        call_command("tailwind", "runserver", "--server-command", "fake_devserver", "8080")
+
+        _, server_cmd = self.mock_process_manager.return_value.start_concurrent_processes.call_args.args
+        assert server_cmd == [
+            sys.executable,
+            "-m",
+            "django_tailwind_cli.management.commands._process",
+            sys.executable,
+            "manage.py",
+            "fake_devserver",
+            "8080",
+        ]
 
 
 class TestTemplateScanning:

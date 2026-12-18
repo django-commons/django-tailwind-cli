@@ -20,7 +20,7 @@ python manage.py runserver          # Terminal 2, unless your IDE runs it
 The watcher runs under Django's auto-reloader. Python changes, including changes to `settings.py`,
 restart it with fresh configuration. Pass `--noreload` to disable this behavior.
 
-Server arguments are forwarded to Django's `runserver` or `runserver_plus`, for example:
+Server arguments are forwarded to the server command, `runserver` or `runserver_plus` by default, for example:
 
 ```bash
 python manage.py tailwind runserver 8080

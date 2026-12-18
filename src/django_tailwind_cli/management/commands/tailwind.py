@@ -9,11 +9,11 @@ from pathlib import Path
 import click
 from django.apps import apps
 from django.conf import settings
-from django.core.management import execute_from_command_line
+from django.core.management import execute_from_command_line, get_commands
 from django.core.management.base import CommandError
 
 from django_tailwind_cli import __version__
-from django_tailwind_cli.config import get_config
+from django_tailwind_cli.config import get_config, get_server_command
 from django_tailwind_cli.management.commands._group import group
 from django_tailwind_cli.management.commands._errors import handle_command_errors
 from django_tailwind_cli.management.commands._build import (
@@ -31,6 +31,7 @@ from django_tailwind_cli.management.commands._source_css import ensure_source_cs
 from django_tailwind_cli.management.commands._process import (
     ProcessManager,
     exported_lifeline,
+    run_server_with_watchdog,
     stop_with_lifeline,
 )
 from django_tailwind_cli.management.commands._guides import (
@@ -553,6 +554,19 @@ def remove_cli() -> None:
         click.secho(f"Tailwind CSS CLI not found at '{c.cli_path}'.", fg="red")
 
 
+def _validate_server_command(name: str, source: str, *, force_default_runserver: bool) -> None:
+    """Raise CommandError unless `name` is a management command `tailwind runserver` can start."""
+    if force_default_runserver:
+        raise CommandError(f"--force-default-runserver conflicts with {source} = '{name}'. Use one of them, not both.")
+    if not name:
+        raise CommandError(f"{source} must not be empty. Remove it to let `tailwind runserver` pick the server.")
+    if name not in get_commands():
+        raise CommandError(
+            f"{source} names '{name}', which is not a management command of this project. "
+            "Check the spelling, and that the app providing it is in INSTALLED_APPS."
+        )
+
+
 @app.command(
     context_settings={
         "ignore_unknown_options": True,
@@ -564,20 +578,32 @@ def remove_cli() -> None:
     is_flag=True,
     help="Force vanilla runserver even if django-extensions is installed.",
 )
+@click.option(
+    "--server-command",
+    metavar="NAME",
+    help="Management command to run as the server, for example `dev` from dj-spry.",
+)
 # Runs only this server command, for the subprocess `tailwind runserver` starts. Not public.
-@click.option("--server-command", type=click.Choice(["runserver", "runserver_plus"]), hidden=True)
+@click.option("--run-server-command", type=click.Choice(["runserver", "runserver_plus"]), hidden=True)
 @click.pass_context
-def runserver(ctx: click.Context, *, force_default_runserver: bool, server_command: str | None) -> None:
+def runserver(
+    ctx: click.Context,
+    *,
+    force_default_runserver: bool,
+    server_command: str | None,
+    run_server_command: str | None,
+) -> None:
     """Run Django development server with Tailwind CSS watch mode.
 
     Combines `tailwind watch` and Django's runserver in one terminal, with
     signal-clean shutdown of both processes on Ctrl+C. If `django_extensions` is
     in INSTALLED_APPS and `werkzeug` is installed, `runserver_plus` is used by default — pass
-    `--force-default-runserver` to opt out.
+    `--force-default-runserver` to opt out. `--server-command NAME` or the
+    TAILWIND_CLI_SERVER_COMMAND setting starts another management command instead.
 
     \b
     All positional arguments and options other than `--force-default-runserver`
-    are forwarded verbatim to the underlying server command. That means every
+    and `--server-command` are forwarded verbatim to the underlying server command. That means every
     runserver / runserver_plus flag is supported, including ones this wrapper
     does not know about:
 
@@ -587,18 +613,27 @@ def runserver(ctx: click.Context, *, force_default_runserver: bool, server_comma
         python manage.py tailwind runserver 0.0.0.0:8000 --noreload
         python manage.py tailwind runserver --print-sql --ipdb
         python manage.py tailwind runserver --extra-file .env --reloader-interval 5
+        python manage.py tailwind runserver --server-command dev   (with dj-spry)
 
     \b
     For the full list of forwarded flags, see:
         python manage.py runserver --help
         python manage.py runserver_plus --help   (with django-extensions)
     """
-    if server_command:
+    if run_server_command:
         # Django's runserver does not read the lifeline, so this command does before starting it.
         # Django's reloader restarts this command from sys.argv, so its child reads it too.
         stop_with_lifeline()
-        execute_from_command_line([sys.argv[0], server_command, *ctx.args])
+        execute_from_command_line([sys.argv[0], run_server_command, *ctx.args])
         return
+
+    if server_command is None:
+        server_command = get_server_command()
+        source = "TAILWIND_CLI_SERVER_COMMAND"
+    else:
+        source = "--server-command"
+    if server_command is not None:
+        _validate_server_command(server_command, source, force_default_runserver=force_default_runserver)
 
     # Both commands below are `python manage.py ...` run from BASE_DIR. Without that file the
     # subprocesses start, fail, and report a returncode — after this command has already claimed
@@ -620,18 +655,25 @@ def runserver(ctx: click.Context, *, force_default_runserver: bool, server_comma
 
     watch_cmd = [sys.executable, "manage.py", "tailwind", "watch"]
     # Django's runserver runs the system checks itself.
-    server_command = "runserver_plus" if use_plus else "runserver"
-    server_cmd = [
-        sys.executable,
-        "manage.py",
-        "tailwind",
-        "runserver",
-        "--skip-checks",
-        "--server-command",
-        server_command,
-    ]
-    # After "--", the subprocess's click forwards every argument without parsing it again.
-    server_cmd += ["--", *ctx.args]
+    server_command = server_command or ("runserver_plus" if use_plus else "runserver")
+    if server_command in ("runserver", "runserver_plus"):
+        # After "--", the subprocess's click forwards every argument without parsing it again.
+        server_cmd = [
+            sys.executable,
+            "manage.py",
+            "tailwind",
+            "runserver",
+            "--skip-checks",
+            "--run-server-command",
+            server_command,
+            "--",
+            *ctx.args,
+        ]
+    else:
+        # A server from another app may replace its process with exec, which ends a lifeline thread.
+        # The watchdog holds the lifeline instead, without loading Django.
+        watchdog = [sys.executable, "-m", run_server_with_watchdog.__module__]
+        server_cmd = [*watchdog, sys.executable, "manage.py", server_command, *ctx.args]
 
     process_manager = ProcessManager()
     process_manager.start_concurrent_processes(watch_cmd, server_cmd)

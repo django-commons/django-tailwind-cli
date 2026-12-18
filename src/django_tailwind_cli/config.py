@@ -268,6 +268,15 @@ def _validate_css_settings() -> None:
             dists_seen.add(normalised_dist)
 
 
+def get_server_command() -> str | None:
+    """Return TAILWIND_CLI_SERVER_COMMAND, or None when `tailwind runserver` picks the command itself.
+
+    This is not part of `Config`: `get_config()` can look up the latest release, and
+    `tailwind runserver` needs no version to start its subprocesses.
+    """
+    return getattr(settings, "TAILWIND_CLI_SERVER_COMMAND", None)
+
+
 def get_platform_info() -> PlatformInfo:
     """Return OS and architecture names in the Tailwind release asset format."""
     system = platform.system().lower()
