@@ -9,6 +9,9 @@
 - **`tailwind runserver` stops picking `runserver_plus` on its own in 4.12.0.** Today it starts `runserver_plus` when `django_extensions` is in `INSTALLED_APPS` and `werkzeug` is installed. From 4.12.0 it starts `runserver` unless `TAILWIND_CLI_SERVER_COMMAND` or `--server-command` names another command. The system check `django_tailwind_cli.W004` reports affected projects. Set `TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"` to keep the current server.
 - **`--force-default-runserver` is deprecated.** Use `--server-command runserver`. From 4.12.0 the option has no effect.
 
+### 📚 Documentation
+- **The sidebar groups the pages into Guides, Reference and Project.** A Home entry at the top leads back to the start page.
+
 ### 🔧 Technical Improvements
 - **ty replaces basedpyright as the type checker.** pre-commit runs the ty version from `uv.lock`, the same one an editor takes from `.venv`. ty reads an unannotated parameter as `Unknown` and checks no argument passed to it. Ruff's `ANN` rules now require annotations, except return types in tests.
 - **ruff runs from `uv.lock` as well.** Local pre-commit hooks replace the ruff-pre-commit mirror, whose pinned revision lagged behind. `mise run check` runs ruff and ty without pre-commit.
