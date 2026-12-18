@@ -260,3 +260,12 @@ def stub_subprocess_run(mocker: MockerFixture) -> MagicMock:
     and converting the rest changes what they observe for no gain.
     """
     return mocker.patch("subprocess.run", return_value=Mock(returncode=0, stdout="", stderr=""))
+
+
+@pytest.fixture
+def django_extensions_installed(mocker: MockerFixture) -> None:
+    """`django_extensions` in INSTALLED_APPS and `werkzeug` importable, so runserver_plus is the default."""
+    from django.apps import apps
+
+    mocker.patch.object(apps, "is_installed", side_effect=lambda name: name == "django_extensions")
+    mocker.patch("importlib.util.find_spec", side_effect=lambda name: Mock() if name == "werkzeug" else None)

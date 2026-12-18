@@ -279,17 +279,19 @@ A changed version is downloaded on the next `build` or `watch`.
 **Default**: not set
 
 The management command `python manage.py tailwind runserver` starts as its server.
-Without it, the command picks `runserver_plus` or `runserver`, see [runserver](usage.md#runserver).
+Without it, the command starts `runserver`. Up to 4.11 it can pick `runserver_plus`, see [runserver](usage.md#runserver).
 The `--server-command` option takes precedence over this setting.
 
 ```python
+# Django Extensions' server with the Werkzeug debugger
+TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"
+
 # dj-spry's development server
 INSTALLED_APPS = [..., "dj_spry"]
 TAILWIND_CLI_SERVER_COMMAND = "dev"
 ```
 
 The command must exist in the project, so the app that provides it belongs in `INSTALLED_APPS`.
-`--force-default-runserver` together with this setting is an error.
 
 ## Configuration Patterns
 

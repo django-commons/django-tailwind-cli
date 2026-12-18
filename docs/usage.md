@@ -46,9 +46,16 @@ python manage.py tailwind watch --noreload
 
 ### runserver
 
-Run `python manage.py tailwind runserver` to start the Django debug server in parallel to a tailwind watcher process. If `django_extensions` is in `INSTALLED_APPS` and `werkzeug` is installed, `runserver_plus` is used automatically. Otherwise the vanilla `runserver` command runs.
+Run `python manage.py tailwind runserver` to start the Django debug server in parallel to a tailwind watcher process. It starts Django's `runserver`.
 
-`--server-command NAME` starts another management command as the server, for example `dev` from [dj-spry](https://github.com/adamghill/dj-spry). The [`TAILWIND_CLI_SERVER_COMMAND`](settings.md#tailwind_cli_server_command) setting makes that choice for the whole project. The option takes precedence over the setting, and both take precedence over the automatic choice. A name that is not a management command of the project is an error.
+`--server-command NAME` starts another management command as the server, for example `runserver_plus` from [Django Extensions](installation.md#django-extensions) or `dev` from [dj-spry](https://github.com/adamghill/dj-spry). The [`TAILWIND_CLI_SERVER_COMMAND`](settings.md#tailwind_cli_server_command) setting makes that choice for the whole project. The option takes precedence over the setting. A name that is not a management command of the project is an error.
+
+:::{note}
+Up to 4.11, `tailwind runserver` starts `runserver_plus` when `django_extensions` is in `INSTALLED_APPS` and `werkzeug` is installed.
+This choice is deprecated, and the system check `django_tailwind_cli.W004` reports it.
+From 4.12.0, `runserver` is the default. Set `TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"` to keep `runserver_plus`.
+`--force-default-runserver` is deprecated as well. It acts as `--server-command runserver` and overrides the setting.
+:::
 
 Both halves are started as `python manage.py …` from `BASE_DIR`, so this command needs a `manage.py` there and refuses to start without one. Projects that keep it elsewhere run the two halves separately: `tailwind watch` in one terminal, `manage.py runserver` in another.
 
@@ -74,8 +81,8 @@ python manage.py tailwind runserver 8080
 python manage.py tailwind runserver 0.0.0.0:8000 --noreload
 python manage.py tailwind runserver --print-sql --ipdb
 
-# Pin to vanilla runserver even with django-extensions installed
-python manage.py tailwind runserver --force-default-runserver
+# Start Django's runserver even with django-extensions installed
+python manage.py tailwind runserver --server-command runserver
 
 # Run dj-spry's dev server, with its own --watch flag forwarded
 python manage.py tailwind runserver --server-command dev --watch ../shared

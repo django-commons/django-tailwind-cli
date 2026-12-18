@@ -39,7 +39,7 @@ src/django_tailwind_cli/
 - **`management/commands/tailwind.py`** — one django-click group holding all nine subcommands, with the bulky parts in `_`-prefixed siblings. The group class lives in `_group.py`, because django-click leaves out four things Django's own `BaseCommand` does: it never runs the system checks, it swallows `CommandError` instead of letting a `call_command` caller catch it, it does not route `call_command` keyword options to a subcommand, and it drops several of Django's standard options (`--skip-checks`, `--force-color`, `stdout`/`stderr`). All four are restored there, and all four are django-click defects rather than anything specific to this package. The checks run per subcommand rather than in the group callback, so that `tailwind COMMAND --help` still works on a project whose checks fail. The underscore is load-bearing: Django's `find_commands` would otherwise register them as broken management commands. The subcommands are:
   `build`, `watch`, `runserver`, `setup`, `config`, `troubleshoot`, `optimize`, `download_cli`, and
   `remove_cli`. `runserver` is a transparent passthrough — every argument except
-  `--force-default-runserver` is forwarded verbatim to Django's `runserver` or `runserver_plus`.
+  `--force-default-runserver` and `--server-command` is forwarded verbatim to the server command.
 - **`utils/http.py`** — every network call in the package, on `urllib` rather than `requests` so the
   package stays dependency-light.
 
