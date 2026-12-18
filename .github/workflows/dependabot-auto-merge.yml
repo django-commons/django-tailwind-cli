@@ -24,11 +24,12 @@ jobs:
       # Only action bumps below a major version. PR CI never runs release.yml,
       # so a major bump of an action used there would pass unseen.
       # The main ruleset holds the merge until the ci-ok check passes.
+      # The repository allows merge commits only.
       - name: Enable auto-merge for patch and minor action updates
         if: >-
           steps.metadata.outputs.package-ecosystem == 'github_actions' &&
           steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
