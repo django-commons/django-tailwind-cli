@@ -124,6 +124,7 @@ jobs:
         gh release create
         "$REF_NAME"
         --repo "$REPO"
+        --title "${REF_NAME#v}"
         --notes-file release-notes.md
     - name: Upload artifact signatures to GitHub Release
       env:
