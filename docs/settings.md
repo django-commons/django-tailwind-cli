@@ -279,7 +279,7 @@ A changed version is downloaded on the next `build` or `watch`.
 **Default**: not set
 
 The management command `python manage.py tailwind runserver` starts as its server.
-Without it, the command starts `runserver`. Up to 4.11 it can pick `runserver_plus`, see [runserver](usage.md#runserver).
+Without it, the command starts `runserver`. [runserver](usage.md#runserver) describes the default up to 4.11.
 The `--server-command` option takes precedence over this setting.
 
 ```python

@@ -9,12 +9,14 @@ layout matters without putting the work on the template rendering path.
 
 from __future__ import annotations
 
+import importlib.util
 import re
 from typing import Any
 
 from django.core.checks import Warning as DjangoWarning
 from django.core.checks import register
 
+from django.apps import apps
 from django.conf import settings
 
 from django_tailwind_cli.config import (
@@ -24,14 +26,13 @@ from django_tailwind_cli.config import (
     downloads_cli_extra,
     find_own_src_css,
     find_src_css_in_static_dirs,
-    default_server_command,
     get_server_command,
 )
 
 SRC_CSS_IN_STATIC_DIR = "django_tailwind_cli.W001"
 CLI_EXTRA_DEPRECATED = "django_tailwind_cli.W002"
 BARE_DAISY_UI_PLUGIN = "django_tailwind_cli.W003"
-RUNSERVER_AUTODETECTION_DEPRECATED = "django_tailwind_cli.W004"
+RUNSERVER_DEFAULT_CHANGED = "django_tailwind_cli.W004"
 
 _BARE_DAISY_UI_PLUGIN = re.compile(r"""@plugin\s+(["'])daisyui(?:/theme)?\1""")
 
@@ -92,20 +93,22 @@ def check_cli_extra_deprecation(app_configs: Any, **kwargs: Any) -> list[DjangoW
 
 
 @register()
-def check_runserver_autodetection_deprecation(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
-    """Report a project where `tailwind runserver` picks runserver_plus without a server command."""
-    if get_server_command() is not None or default_server_command() == "runserver":
+def check_runserver_default_changed(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
+    """Report a project where `tailwind runserver` started runserver_plus by default up to 4.11."""
+    if get_server_command() is not None:
+        return []
+    if not apps.is_installed("django_extensions") or importlib.util.find_spec("werkzeug") is None:
         return []
 
     return [
         DjangoWarning(
-            "tailwind runserver picks runserver_plus by default because django_extensions is installed. "
-            "From 4.12.0 the default is runserver.",
+            "tailwind runserver starts runserver by default. "
+            "Up to 4.11 it started runserver_plus in this project, because django_extensions is installed.",
             hint=(
-                'Set TAILWIND_CLI_SERVER_COMMAND = "runserver_plus" to keep runserver_plus, '
-                'or "runserver" to switch now.'
+                'Set TAILWIND_CLI_SERVER_COMMAND = "runserver_plus" to use runserver_plus, '
+                'or "runserver" to remove this warning.'
             ),
-            id=RUNSERVER_AUTODETECTION_DEPRECATED,
+            id=RUNSERVER_DEFAULT_CHANGED,
         )
     ]
 

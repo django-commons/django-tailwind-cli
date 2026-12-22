@@ -12,7 +12,7 @@ from django.core.management.base import BaseCommand
 from django_tailwind_cli.checks import (
     check_cli_extra_deprecation,
     check_daisy_ui_plugin_reference,
-    check_runserver_autodetection_deprecation,
+    check_runserver_default_changed,
     check_src_css_outside_static_dirs,
 )
 from django_tailwind_cli.management.commands.tailwind import app
@@ -246,15 +246,15 @@ class TestCliExtraDeprecation:
         assert check_cli_extra_deprecation(app_configs=None) == []
 
 
-class TestRunserverAutodetectionDeprecation:
-    """4.12.0 starts runserver by default; projects that get runserver_plus today hear about it now."""
+class TestRunserverDefaultChanged:
+    """Up to 4.11 these projects got runserver_plus by default. They now get runserver."""
 
     @pytest.mark.usefixtures("django_extensions_installed")
-    def test_autodetected_runserver_plus_is_deprecated(self):
-        warnings = check_runserver_autodetection_deprecation(app_configs=None)
+    def test_a_project_that_got_runserver_plus_is_told(self):
+        warnings = check_runserver_default_changed(app_configs=None)
 
         assert [w.id for w in warnings] == ["django_tailwind_cli.W004"]
-        assert "4.12.0" in warnings[0].msg
+        assert "starts runserver" in warnings[0].msg
         assert 'TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"' in (warnings[0].hint or "")
 
     @pytest.mark.usefixtures("django_extensions_installed")
@@ -262,18 +262,18 @@ class TestRunserverAutodetectionDeprecation:
     def test_a_server_command_setting_passes(self, settings: Settings, server_command: str):
         settings.TAILWIND_CLI_SERVER_COMMAND = server_command
 
-        assert check_runserver_autodetection_deprecation(app_configs=None) == []
+        assert check_runserver_default_changed(app_configs=None) == []
 
     def test_without_django_extensions_passes(self):
         """The test settings do not install django_extensions."""
-        assert check_runserver_autodetection_deprecation(app_configs=None) == []
+        assert check_runserver_default_changed(app_configs=None) == []
 
     @pytest.mark.usefixtures("django_extensions_installed")
     def test_without_werkzeug_passes(self, mocker: MockerFixture):
-        """runserver_plus needs werkzeug, so without it tailwind runserver starts runserver already."""
+        """runserver_plus needs werkzeug, so without it tailwind runserver always started runserver."""
         mocker.patch("importlib.util.find_spec", return_value=None)
 
-        assert check_runserver_autodetection_deprecation(app_configs=None) == []
+        assert check_runserver_default_changed(app_configs=None) == []
 
 
 class TestBareDaisyUiPluginReference:

@@ -37,6 +37,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Deprecated since 4.12.0. The packages move to the dev dependencies when it is removed.
 django-extensions = ["django-extensions>=3.2", "werkzeug>=3.0"]
 
 [project.urls]
