@@ -32,7 +32,8 @@ But if you want to store it elsewhere or plan to use a custom build binary store
 
 If the path points at a directory, the version is part of the downloaded filename, so bumping `TAILWIND_CLI_VERSION` simply downloads the new binary alongside the old one.
 
-If it points at a binary you placed there yourself, that filename says nothing about its version. `build`, `watch` and `runserver` therefore read the version out of the binary and warn on a mismatch with `TAILWIND_CLI_VERSION` instead of replacing your file. `download_cli` is the exception: asking for a download explicitly does overwrite whatever sits at that path, and says so before it does.
+If it points at a binary you placed there yourself, that filename says nothing about its version. `build`, `watch` and `runserver` therefore read the version out of the binary and warn on a mismatch with `TAILWIND_CLI_VERSION` instead of replacing your file. `download_cli` and `remove_cli` keep your file as well.
+To download the official CLI again, point the setting at a directory or remove it.
 
 :::{warning}
 If you use the new option from **2.7.0** but haven't installed a binary before running any of the management commands, these commands will treat the configured path as a directory and create it, if it is missing. Afterwards the official CLI will be downloaded to this path.

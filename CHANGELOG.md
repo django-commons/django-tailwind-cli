@@ -9,6 +9,7 @@
 
 ### 🐛 Bug Fixes
 - **A generated source CSS directly in `BASE_DIR` loads daisyUI.** It referenced `.django_tailwind_cli/daisyui.mjs` without a leading `./`, and the CLI failed with "Can't resolve".
+- **`download_cli` and `remove_cli` keep a binary of your own at `TAILWIND_CLI_PATH`.** `download_cli` replaced it with the configured release, and `remove_cli` deleted it. With daisyUI, `download_cli` still downloads the plugin bundles. Point `TAILWIND_CLI_PATH` at a directory to download the official CLI.
 
 ### ⚠️ Deprecations
 - **The `django-extensions` extra is deprecated.** It only installs `django-extensions` and `werkzeug`, and a later release removes it. Projects that use `django-tailwind-cli[django-extensions]` should add both packages to their own requirements.

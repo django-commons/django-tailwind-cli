@@ -63,10 +63,7 @@ That directory does not move with `TAILWIND_CLI_PATH`.
 `build` and `watch` download missing files too.
 They fail instead with `TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False` or `TAILWIND_CLI_USE_SYSTEM_BINARY = True`.
 Run `download_cli` in that case, for example in your deployment.
-
-`download_cli` replaces a binary of your own at `TAILWIND_CLI_PATH`.
-Leave `TAILWIND_CLI_AUTOMATIC_DOWNLOAD` enabled instead.
-`build` then downloads the bundles and keeps your binary.
+It keeps a binary of your own at `TAILWIND_CLI_PATH`.
 
 The library puts a `.gitignore` into that directory, so `git add .` skips the bundles.
 An offline build keeps the installed bundles when `TAILWIND_CLI_DAISY_UI_VERSION = "latest"`.
