@@ -117,15 +117,14 @@ for a pinned, explicitly provisioned binary.
 
 ### DaisyUI
 
-To use daisyUI with the official Tailwind CLI, set:
+To use daisyUI, set:
 
 ```python
 TAILWIND_CLI_USE_DAISY_UI = True
-TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
 ```
 
 The library downloads daisyUI's plugin bundle next to the CLI. No Node.js is involved.
-See the [daisyUI settings](settings.md#tailwind_cli_daisy_ui_source) for both sources.
+If you upgrade from 4.11 or earlier, read the [migration guide](daisyui.md).
 See the [daisyUI configuration examples](settings.md#daisyui) for custom CSS and themes.
 You can then use component classes in templates:
 

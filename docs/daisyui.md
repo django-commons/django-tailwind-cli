@@ -1,10 +1,10 @@
 # Migrating daisyUI to the official Tailwind CLI
 
-`TAILWIND_CLI_USE_DAISY_UI = True` downloads [tailwind-cli-extra](https://github.com/dobicinaitis/tailwind-cli-extra) by default.
+Up to 4.11, `TAILWIND_CLI_USE_DAISY_UI = True` downloaded [tailwind-cli-extra](https://github.com/dobicinaitis/tailwind-cli-extra) by default.
 tailwind-cli-extra is a Tailwind CLI build with daisyUI bundled.
 This source is deprecated and will be removed.
 
-The replacement uses the official Tailwind CLI.
+From 4.12.0, the default is the official Tailwind CLI.
 daisyUI comes from its own plugin bundles, `daisyui.mjs` and `daisyui-theme.mjs`.
 The library downloads them from the [daisyUI releases](https://github.com/saadeghi/daisyui/releases).
 Neither setup needs Node.js.
@@ -13,24 +13,26 @@ Neither setup needs Node.js.
 
 | Your setup | Changes |
 |---|---|
-| No `TAILWIND_CLI_SRC_CSS` and no `TAILWIND_CLI_CSS_MAP` | [Settings](#1-change-the-settings) only |
+| Only `TAILWIND_CLI_USE_DAISY_UI = True` | None |
 | `TAILWIND_CLI_SRC_CSS` or `TAILWIND_CLI_CSS_MAP` | [Settings](#1-change-the-settings) and [your source CSS](#3-update-your-own-source-css) |
 | `TAILWIND_CLI_SRC_REPO` or `TAILWIND_CLI_ASSET_NAME` set for tailwind-cli-extra | Remove both settings |
+| `TAILWIND_CLI_VERSION` pinned to a tailwind-cli-extra release, such as `2.10.35` | Pin a Tailwind CSS release |
 | `TAILWIND_CLI_USE_SYSTEM_BINARY = True` | Install the official `tailwindcss` binary on `PATH`, then [run `download_cli`](#2-download-the-cli-and-the-plugin) |
 
-`python manage.py check` reports the deprecated setup as `django_tailwind_cli.W002`.
+The `tailwind` commands stop if one of these settings still belongs to tailwind-cli-extra.
+`python manage.py check` reports it as `django_tailwind_cli.W005`.
 
 ## 1. Change the settings
 
 ```python
 # settings.py
 TAILWIND_CLI_USE_DAISY_UI = True
-TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
 ```
 
 Remove these settings if you set them for tailwind-cli-extra:
 
 ```python
+TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
 TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"
 TAILWIND_CLI_ASSET_NAME = "tailwindcss-extra"
 TAILWIND_CLI_SYSTEM_BINARY_NAME = "tailwindcss-extra"
@@ -62,6 +64,10 @@ That directory does not move with `TAILWIND_CLI_PATH`.
 They fail instead with `TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False` or `TAILWIND_CLI_USE_SYSTEM_BINARY = True`.
 Run `download_cli` in that case, for example in your deployment.
 
+`download_cli` replaces a binary of your own at `TAILWIND_CLI_PATH`.
+Leave `TAILWIND_CLI_AUTOMATIC_DOWNLOAD` enabled instead.
+`build` then downloads the bundles and keeps your binary.
+
 The library puts a `.gitignore` into that directory, so `git add .` skips the bundles.
 An offline build keeps the installed bundles when `TAILWIND_CLI_DAISY_UI_VERSION = "latest"`.
 
@@ -70,7 +76,7 @@ An offline build keeps the installed bundles when `TAILWIND_CLI_DAISY_UI_VERSION
 Skip this step if the library writes your source CSS.
 It rewrites the managed file on the next build.
 
-A source CSS that the library seeds in plugin mode already uses relative paths.
+A source CSS that the library seeds already uses relative paths.
 
 The official CLI cannot resolve `@plugin "daisyui";` or `@plugin "daisyui/theme";`.
 The build fails with this message:
@@ -148,10 +154,11 @@ python manage.py check
 python manage.py tailwind build
 ```
 
-`check` reports neither `W002` nor `W003` after a complete migration.
+`check` reports none of `W002`, `W003` and `W005` after a complete migration.
 
 ## Going back
 
-Set `TAILWIND_CLI_DAISY_UI_SOURCE = "extra"` or remove the setting.
+Set `TAILWIND_CLI_DAISY_UI_SOURCE = "extra"` to keep tailwind-cli-extra until it is removed.
+The system check `django_tailwind_cli.W002` reports this setup.
 Restore `@plugin "daisyui";` in your own source CSS.
 The managed source CSS is rewritten on the next build.

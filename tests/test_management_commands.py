@@ -27,6 +27,7 @@ from django_tailwind_cli.management.commands._source_css import (
     AUTO_SOURCE_COMMENT,
     DAISY_UI_SOURCE_CSS,
     DEFAULT_SOURCE_CSS,
+    build_source_css_content,
     ensure_source_css,
 )
 from tests.helpers import install_fake_cli, write_fake_cli
@@ -61,8 +62,11 @@ class TestFastCommands:
         call_command("tailwind", "build")
 
         assert c.src_css.exists()
-        expected_content = DAISY_UI_SOURCE_CSS if use_daisy_ui else DEFAULT_SOURCE_CSS
-        assert expected_content == c.src_css.read_text()
+        assert c.src_css.read_text() == build_source_css_content(
+            use_daisy_ui=use_daisy_ui,
+            inject_external_apps=False,
+            daisy_ui_plugin_dir="./.django_tailwind_cli" if use_daisy_ui else None,
+        )
 
     def test_download_cli_basic(self):
         """Test basic CLI download functionality."""
@@ -945,6 +949,7 @@ class TestSourceCssOverwriteWarning:
         """Enabling DaisyUI rewrites the file — nothing was edited, so nothing needs keeping."""
         self._write(tmp_path, DEFAULT_SOURCE_CSS)
         settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
 
         ensure_source_css()
 
@@ -957,6 +962,7 @@ class TestSourceCssOverwriteWarning:
         """Switching DaisyUI on rewrites the file, but nothing was lost."""
         self._write(tmp_path, DEFAULT_SOURCE_CSS)
         settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
 
         ensure_source_css()
         captured = capsys.readouterr()
@@ -1374,7 +1380,10 @@ class TestDaisyUiPluginSourceCss:
             f'@plugin "{plugin_dir}/daisyui.mjs";\n'
         )
 
-    def test_loads_the_plugin_by_a_relative_path(self, tmp_path: Path):
+    def test_loads_the_plugin_by_a_relative_path(self, settings: LazySettings, tmp_path: Path):
+        """The plugin is the default source."""
+        del settings.TAILWIND_CLI_DAISY_UI_SOURCE
+
         ensure_source_css()
 
         assert self._src_css(tmp_path).read_text() == self._plugin_css(".")
@@ -1386,6 +1395,14 @@ class TestDaisyUiPluginSourceCss:
         ensure_source_css()
 
         assert (tmp_path / "src/styles/main.css").read_text() == self._plugin_css("../../.django_tailwind_cli")
+
+    def test_a_source_css_in_base_dir_gets_a_leading_dot_slash(self, settings: LazySettings, tmp_path: Path):
+        """The CLI fails on `.django_tailwind_cli/daisyui.mjs` with "Can't resolve"."""
+        settings.TAILWIND_CLI_SRC_CSS = "main.css"
+
+        ensure_source_css()
+
+        assert (tmp_path / "main.css").read_text() == self._plugin_css("./.django_tailwind_cli")
 
     @pytest.mark.parametrize("previous", [DEFAULT_SOURCE_CSS, DAISY_UI_SOURCE_CSS])
     def test_switching_to_the_plugin_is_not_a_hand_edit(self, tmp_path: Path, previous: str):
@@ -1458,6 +1475,44 @@ class TestDaisyUiPluginWithSystemBinary:
         call_command("tailwind", "download_cli")
 
         assert self.download.call_count == 2
+
+
+class TestDaisyUiPluginWithAnOwnBinary:
+    """download_cli replaces the binary at TAILWIND_CLI_PATH, so missing bundles must not send the user there."""
+
+    @pytest.fixture(autouse=True)
+    def own_binary(
+        self,
+        tmp_project: Path,
+        stub_subprocess_run: Mock,  # noqa: ARG002  (requested for its side effect)
+        settings: LazySettings,
+        mocker: MockerFixture,
+    ):
+        self.binary = install_fake_cli(tmp_project / "bin" / "my-tailwindcss")
+        self.content = self.binary.read_bytes()
+        settings.TAILWIND_CLI_PATH = str(self.binary)
+        settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_DAISY_UI_VERSION = "5.8.2"
+        mocker.patch("django_tailwind_cli.config.detect_binary_version", return_value=None)
+        self.download = mocker.patch(
+            "django_tailwind_cli.utils.http.download_with_progress", side_effect=write_fake_cli
+        )
+
+    def test_missing_bundles_name_the_setting(self, settings: LazySettings):
+        settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False
+
+        with pytest.raises(CommandError, match="TAILWIND_CLI_AUTOMATIC_DOWNLOAD = True") as excinfo:
+            call_command("tailwind", "build")
+
+        assert "Run 'manage.py tailwind download_cli'" not in str(excinfo.value)
+
+    def test_the_automatic_download_keeps_the_binary(self, settings: LazySettings):
+        settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = True
+
+        call_command("tailwind", "build")
+
+        assert self.download.call_count == 2
+        assert self.binary.read_bytes() == self.content
 
 
 class TestReleaseLookupPerProcess:

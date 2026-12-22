@@ -36,6 +36,9 @@ FALLBACK_DAISY_UI_VERSION = "5.8.2"
 
 TAILWIND_REPO = "tailwindlabs/tailwindcss"
 CLI_EXTRA_REPO = "dobicinaitis/tailwind-cli-extra"
+# The name of its release asset and of its binary on PATH.
+CLI_EXTRA_NAME = "tailwindcss-extra"
+OFFICIAL_CLI_NAME = "tailwindcss"
 DAISY_UI_REPO = "saadeghi/daisyui"
 
 # "extra" downloads tailwind-cli-extra, which bundles daisyUI. "plugin" downloads the official CLI
@@ -43,6 +46,12 @@ DAISY_UI_REPO = "saadeghi/daisyui"
 DAISY_UI_SOURCES = ("extra", "plugin")
 DAISY_UI_PLUGIN_NAMES = ("daisyui.mjs", "daisyui-theme.mjs")
 DAISY_UI_VERSION_MARKER = "daisyui.version"
+
+DAISY_UI_DEFAULT_CHANGED = (
+    "TAILWIND_CLI_DAISY_UI_SOURCE is not set. Up to 4.11 it defaulted to tailwind-cli-extra. "
+    "The default is now the official Tailwind CLI."
+)
+KEEP_CLI_EXTRA_HINT = 'Set TAILWIND_CLI_DAISY_UI_SOURCE = "extra" to keep tailwind-cli-extra for now. It is deprecated.'
 
 MANAGED_DIR = ".django_tailwind_cli"
 
@@ -72,7 +81,7 @@ class Config:
     # TAILWIND_CLI_PATH. Such a binary carries no version in its name, so the only way to notice a
     # TAILWIND_CLI_VERSION bump is to ask the binary itself.
     manages_cli_binary: bool = True
-    daisy_ui_source: str = "extra"
+    daisy_ui_source: str = "plugin"
     # Empty and None unless daisyUI is loaded as a plugin.
     daisy_ui_version_str: str = ""
     daisy_ui_plugin_dir: Path | None = None
@@ -406,12 +415,95 @@ def _latest_version(repo_url: str, fallback: str) -> tuple[str, Version]:
 
 def _get_daisy_ui_source() -> str:
     """Return TAILWIND_CLI_DAISY_UI_SOURCE, rejecting unknown values."""
-    source = getattr(settings, "TAILWIND_CLI_DAISY_UI_SOURCE", "extra")
+    source = getattr(settings, "TAILWIND_CLI_DAISY_UI_SOURCE", "plugin")
     if source not in DAISY_UI_SOURCES:
         raise ConfigurationError(
             f"TAILWIND_CLI_DAISY_UI_SOURCE must be one of {', '.join(map(repr, DAISY_UI_SOURCES))}, got {source!r}."
         )
     return source
+
+
+def _uses_default_daisy_ui_source() -> bool:
+    """Return True when daisyUI is enabled and TAILWIND_CLI_DAISY_UI_SOURCE is not set."""
+    return bool(getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False)) and not hasattr(
+        settings, "TAILWIND_CLI_DAISY_UI_SOURCE"
+    )
+
+
+def _user_binary() -> Path | None:
+    """Return the path of an executable that TAILWIND_CLI_PATH points at."""
+    cli_path = getattr(settings, "TAILWIND_CLI_PATH", None)
+    if not cli_path:
+        return None
+    path = Path(settings.BASE_DIR) / cli_path
+    return path if path.is_file() and os.access(path, os.X_OK) else None
+
+
+def _selected_binary() -> tuple[str, str] | None:
+    """Return the setting that selects an existing CLI binary, and the file name of that binary."""
+    if getattr(settings, "TAILWIND_CLI_USE_SYSTEM_BINARY", False):
+        name = getattr(settings, "TAILWIND_CLI_SYSTEM_BINARY_NAME", None)
+        return ("TAILWIND_CLI_SYSTEM_BINARY_NAME", Path(name).name) if name else None
+    binary = _user_binary()
+    return ("TAILWIND_CLI_PATH", binary.name) if binary else None
+
+
+def _cli_extra_binary_setting() -> str | None:
+    """Return the setting that selects a tailwind-cli-extra binary, recognized by its file name."""
+    binary = _selected_binary()
+    return binary[0] if binary and binary[1].startswith(CLI_EXTRA_NAME) else None
+
+
+def runs_cli_extra() -> bool:
+    """Return True when the CLI is tailwind-cli-extra: by default, by TAILWIND_CLI_SRC_REPO or as a local binary."""
+    return _cli_extra_binary_setting() is not None or _resolve_repository()[0] == CLI_EXTRA_REPO
+
+
+def uses_own_build() -> bool:
+    """Return True when the CLI is neither the official one nor tailwind-cli-extra.
+
+    That is another repository, or a local binary whose name does not start with "tailwindcss".
+    Such a build has its own version numbers and can bundle daisyUI.
+    """
+    if binary := _selected_binary():
+        return not binary[1].startswith(OFFICIAL_CLI_NAME)
+    return _resolve_repository()[0] not in (TAILWIND_REPO, CLI_EXTRA_REPO)
+
+
+def _cli_extra_leftover_setting() -> str | None:
+    """Return the name of a setting that still selects tailwind-cli-extra under the default daisyUI source."""
+    if not _uses_default_daisy_ui_source():
+        return None
+    if binary_setting := _cli_extra_binary_setting():
+        return binary_setting
+    if runs_cli_extra():
+        return "TAILWIND_CLI_SRC_REPO"
+    if uses_own_build():
+        return None
+    if getattr(settings, "TAILWIND_CLI_ASSET_NAME", None) == CLI_EXTRA_NAME:
+        return "TAILWIND_CLI_ASSET_NAME"
+    try:
+        if Version.parse(getattr(settings, "TAILWIND_CLI_VERSION", "latest")).major < 4:
+            return "TAILWIND_CLI_VERSION"
+    except (TypeError, ValueError):
+        # "latest", or a malformed version that get_version() reports.
+        pass
+    return None
+
+
+def cli_extra_leftover() -> tuple[str, str] | None:
+    """Return a message and a hint about a setting that still selects tailwind-cli-extra.
+
+    Up to 4.11 the default daisyUI source was "extra". Such a setting now fails with an unrelated
+    message, or keeps tailwind-cli-extra in use without a warning. An own build passes.
+    """
+    name = _cli_extra_leftover_setting()
+    if name is None:
+        return None
+    return (
+        f"{name} = {str(getattr(settings, name))!r} belongs to tailwind-cli-extra. {DAISY_UI_DEFAULT_CHANGED}",
+        f"Remove or update {name} to use the official Tailwind CLI. {KEEP_CLI_EXTRA_HINT}",
+    )
 
 
 def uses_cli_extra() -> bool:
@@ -422,18 +514,13 @@ def uses_cli_extra() -> bool:
 def _resolve_repository() -> tuple[str, str]:
     """Return the CLI repository and asset name: the settings, else the DaisyUI-aware defaults."""
     if uses_cli_extra():
-        default_repo, default_asset = CLI_EXTRA_REPO, "tailwindcss-extra"
+        default_repo, default_asset = CLI_EXTRA_REPO, CLI_EXTRA_NAME
     else:
-        default_repo, default_asset = TAILWIND_REPO, "tailwindcss"
+        default_repo, default_asset = TAILWIND_REPO, OFFICIAL_CLI_NAME
     return (
         getattr(settings, "TAILWIND_CLI_SRC_REPO", default_repo),
         getattr(settings, "TAILWIND_CLI_ASSET_NAME", default_asset),
     )
-
-
-def downloads_cli_extra() -> bool:
-    """Return True when the CLI comes from tailwind-cli-extra, by default or by TAILWIND_CLI_SRC_REPO."""
-    return _resolve_repository()[0] == CLI_EXTRA_REPO
 
 
 def get_version() -> tuple[str, Version]:
@@ -441,7 +528,7 @@ def get_version() -> tuple[str, Version]:
 
     For 'latest', use a fresh repository cache or query GitHub, falling back to
     FALLBACK_VERSION if the lookup fails. Invalid configured versions and an empty
-    repository raise ConfigurationError; official Tailwind versions below 4 are rejected.
+    repository raise ConfigurationError; versions below 4 are rejected unless the CLI is an own build.
     """
     version_str = getattr(settings, "TAILWIND_CLI_VERSION", "latest")
     repo_url = _resolve_repository()[0]
@@ -450,15 +537,13 @@ def get_version() -> tuple[str, Version]:
 
     if version_str == "latest":
         return _latest_version(repo_url, FALLBACK_VERSION)
-    elif repo_url == TAILWIND_REPO:
-        version = _parse_configured_version(version_str)
-        if version.major < 4:
-            raise ConfigurationError(
-                "Tailwind CSS 3.x is not supported by this version. Use version 2.21.1 if you want to use Tailwind 3."
-            )
-        return version_str, version
-    else:
-        return version_str, _parse_configured_version(version_str)
+
+    version = _parse_configured_version(version_str)
+    if version.major < 4 and repo_url == TAILWIND_REPO and not uses_own_build():
+        raise ConfigurationError(
+            "Tailwind CSS 3.x is not supported by this version. Use version 2.21.1 if you want to use Tailwind 3."
+        )
+    return version_str, version
 
 
 def get_daisy_ui_version() -> str:
@@ -536,6 +621,7 @@ def _resolve_system_binary(binary_name: str) -> Path:
             f"TAILWIND_CLI_USE_SYSTEM_BINARY is enabled, but the binary {binary_name!r} "
             "could not be found on PATH. Install it (e.g. 'brew install tailwindcss') "
             "or disable TAILWIND_CLI_USE_SYSTEM_BINARY to use the automatic download instead."
+            + (f" {DAISY_UI_DEFAULT_CHANGED} {KEEP_CLI_EXTRA_HINT}" if _uses_default_daisy_ui_source() else "")
         )
     return Path(found)
 
@@ -545,22 +631,18 @@ def _get_system_binary_name(*, uses_cli_extra: bool) -> str:
     override = getattr(settings, "TAILWIND_CLI_SYSTEM_BINARY_NAME", None)
     if override:
         return override
-    return "tailwindcss-extra" if uses_cli_extra else "tailwindcss"
+    return CLI_EXTRA_NAME if uses_cli_extra else OFFICIAL_CLI_NAME
 
 
 def _resolve_cli_path(platform_info: PlatformInfo, version_str: str, asset_name: str) -> tuple[Path, bool]:
     """Return the CLI path and whether the library manages the binary at that path."""
-    cli_path = getattr(settings, "TAILWIND_CLI_PATH", None)
-    if not cli_path:
-        cli_path = MANAGED_DIR
+    if binary := _user_binary():
+        # The user put an executable at this exact path; we use it as it is.
+        return binary.resolve(), False
 
-    cli_path = Path(cli_path)
+    cli_path = Path(getattr(settings, "TAILWIND_CLI_PATH", None) or MANAGED_DIR)
     if not cli_path.is_absolute():
         cli_path = Path(settings.BASE_DIR) / cli_path
-
-    if cli_path.exists() and cli_path.is_file() and os.access(cli_path, os.X_OK):
-        # The user put an executable at this exact path; we use it as it is.
-        return cli_path.expanduser().resolve(), False
     return (
         cli_path.expanduser()
         / f"{asset_name}-{platform_info.system}-{platform_info.machine}-{version_str}{platform_info.extension}"
@@ -686,6 +768,9 @@ def get_config() -> Config:
     """
     _validate_required_settings()
 
+    if leftover := cli_extra_leftover():
+        raise ConfigurationError(" ".join(leftover))
+
     use_daisy_ui = getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False)
     daisy_ui_source = _get_daisy_ui_source()
     automatic_download = getattr(settings, "TAILWIND_CLI_AUTOMATIC_DOWNLOAD", True)
@@ -773,9 +858,11 @@ def daisy_ui_plugin_reference(css_dir: Path) -> str:
     relative path exists, and ``os.path.relpath`` raises ValueError.
     """
     try:
-        return Path(os.path.relpath(managed_dir(), css_dir)).as_posix()
+        reference = Path(os.path.relpath(managed_dir(), css_dir)).as_posix()
     except ValueError:
         return managed_dir().as_posix()
+    # The CLI resolves ".django_tailwind_cli/..." as a package name, not as a path.
+    return reference if reference.split("/")[0] in (".", "..") else f"./{reference}"
 
 
 def daisy_ui_directives(plugin_dir: str) -> tuple[str, str]:

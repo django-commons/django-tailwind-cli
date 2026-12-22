@@ -36,7 +36,6 @@ from django_tailwind_cli.management.commands._process import (
     _is_bun_noise,
 )
 from django_tailwind_cli.management.commands._source_css import (
-    DAISY_UI_SOURCE_CSS,
     DEFAULT_SOURCE_CSS,
 )
 from django_tailwind_cli.management.commands.tailwind import run_watch_loop
@@ -125,9 +124,10 @@ class TestBuildWorkflowIntegration:
 
             call_command("tailwind", "build")
 
-            # Verify DaisyUI CSS template was used
+            # The source CSS loads the downloaded bundle, relative to itself
             config = get_config()
-            assert config.src_css.read_text() == DAISY_UI_SOURCE_CSS
+            assert '@plugin "./.django_tailwind_cli/daisyui.mjs";' in config.src_css.read_text()
+            assert all(path.exists() for path in config.daisy_ui_plugin_files.values())
             assert config.use_daisy_ui is True
 
     @pytest.mark.parametrize(

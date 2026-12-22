@@ -12,10 +12,12 @@ from django.core.management.base import BaseCommand
 from django_tailwind_cli.checks import (
     check_cli_extra_deprecation,
     check_daisy_ui_plugin_reference,
+    check_daisy_ui_source_is_set,
     check_runserver_default_changed,
     check_src_css_outside_static_dirs,
 )
 from django_tailwind_cli.management.commands.tailwind import app
+from tests.helpers import install_fake_cli
 
 
 pytestmark = pytest.mark.usefixtures("fake_project_settings")
@@ -219,11 +221,28 @@ def test_skip_checks_after_the_subcommand_skips_them(mocker: MockerFixture):
 class TestCliExtraDeprecation:
     def test_daisy_ui_through_cli_extra_is_deprecated(self, settings: Settings):
         settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
 
         warnings = check_cli_extra_deprecation(app_configs=None)
 
         assert [w.id for w in warnings] == ["django_tailwind_cli.W002"]
-        assert 'TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"' in (warnings[0].hint or "")
+        assert "Remove TAILWIND_CLI_DAISY_UI_SOURCE" in (warnings[0].hint or "")
+
+    @pytest.mark.parametrize("name,reported", [("tailwindcss-extra", True), ("my-tailwindcss", False)])
+    def test_a_cli_extra_binary_with_the_plugin_source_is_deprecated(
+        self, settings: Settings, tmp_path: Path, name: str, reported: bool
+    ):
+        """The build passes with this binary, so nothing else would report it."""
+        settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
+        settings.TAILWIND_CLI_PATH = str(install_fake_cli(tmp_path / name))
+
+        assert bool(check_cli_extra_deprecation(app_configs=None)) is reported
+
+    def test_the_default_source_passes(self, settings: Settings):
+        settings.TAILWIND_CLI_USE_DAISY_UI = True
+
+        assert check_cli_extra_deprecation(app_configs=None) == []
 
     def test_an_explicit_cli_extra_repository_is_deprecated(self, settings: Settings):
         settings.TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"
@@ -244,6 +263,39 @@ class TestCliExtraDeprecation:
         settings.TAILWIND_CLI_DAISY_UI_SOURCE = "npm"
 
         assert check_cli_extra_deprecation(app_configs=None) == []
+
+
+class TestDaisyUiSourceIsSet:
+    """The tailwind commands stop in this setup; `manage.py check` and `runserver` name it as well."""
+
+    @pytest.fixture(autouse=True)
+    def daisy_ui(self, fake_project_settings: None, settings: Settings):  # noqa: ARG002  (requested to run first)
+        settings.TAILWIND_CLI_USE_DAISY_UI = True
+
+    def test_a_leftover_setting_is_the_only_warning(self, settings: Settings):
+        settings.TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"
+
+        (warning,) = check_daisy_ui_source_is_set(app_configs=None)
+
+        assert warning.id == "django_tailwind_cli.W005"
+        assert "TAILWIND_CLI_SRC_REPO = 'dobicinaitis/tailwind-cli-extra'" in warning.msg
+        assert 'TAILWIND_CLI_DAISY_UI_SOURCE = "extra"' in (warning.hint or "")
+        assert check_cli_extra_deprecation(app_configs=None) == []
+
+    @pytest.mark.parametrize("source", ["extra", "plugin"])
+    def test_an_explicit_source_passes(self, settings: Settings, source: str):
+        settings.TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = source
+
+        assert check_daisy_ui_source_is_set(app_configs=None) == []
+
+    def test_an_own_build_passes(self, settings: Settings):
+        settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
+
+        assert check_daisy_ui_source_is_set(app_configs=None) == []
+
+    def test_the_new_default_passes(self):
+        assert check_daisy_ui_source_is_set(app_configs=None) == []
 
 
 class TestRunserverDefaultChanged:
@@ -355,6 +407,20 @@ class TestBareDaisyUiPluginReference:
 
         assert check_daisy_ui_plugin_reference(app_configs=None) == []
 
+    def test_an_own_build_passes(self, settings: Settings, tmp_path: Path):
+        """An own build can bundle daisyUI and resolve the name."""
+        settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
+        self._own_css(settings, tmp_path, '@plugin "daisyui";\n')
+
+        assert check_daisy_ui_plugin_reference(app_configs=None) == []
+
+    @pytest.mark.parametrize("name,reported", [("my-tailwindcss", False), ("tailwindcss", True)])
+    def test_an_own_binary_passes(self, settings: Settings, tmp_path: Path, name: str, reported: bool):
+        settings.TAILWIND_CLI_PATH = str(install_fake_cli(tmp_path / "bin" / name))
+        self._own_css(settings, tmp_path, '@plugin "daisyui";\n')
+
+        assert bool(check_daisy_ui_plugin_reference(app_configs=None)) is reported
+
     def test_the_theme_plugin_passes(self, settings: Settings, tmp_path: Path):
         self._own_css(settings, tmp_path, '@plugin "../../.django_tailwind_cli/daisyui-theme.mjs" { name: "x"; }\n')
 
@@ -386,7 +452,7 @@ class TestBareDaisyUiPluginReference:
         warnings = check_daisy_ui_plugin_reference(app_configs=None)
 
         assert len(warnings) == 2
-        assert '@plugin ".django_tailwind_cli/daisyui.mjs"' in (warnings[0].hint or "")
+        assert '@plugin "./.django_tailwind_cli/daisyui.mjs"' in (warnings[0].hint or "")
 
     def test_an_invalid_configuration_is_left_to_the_commands(self, settings: Settings):
         settings.STATICFILES_DIRS = []
