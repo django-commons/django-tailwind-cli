@@ -1176,34 +1176,29 @@ class TestCustomCliPathVersionMismatch:
         with pytest.warns(UserWarning, match="4.1.3.*4.0.0"):
             call_command("tailwind", "build")
 
-    def test_download_cli_says_what_it_replaces(self, mocker: MockerFixture, capsys: CaptureFixture[str]):
-        """Asking for a download explicitly does overwrite — but not without saying so."""
-        mocker.patch(
-            "django_tailwind_cli.utils.http.download_with_progress",
-            side_effect=partial(write_fake_cli, content=b"official-cli"),
-        )
+    def test_download_cli_keeps_the_binary(self, mocker: MockerFixture, capsys: CaptureFixture[str]):
+        download = mocker.patch("django_tailwind_cli.utils.http.download_with_progress")
 
         call_command("tailwind", "download_cli")
         captured = capsys.readouterr()
 
+        download.assert_not_called()
+        assert self.binary.read_bytes() == b"fake-cli-binary"
         assert str(self.binary) in captured.out
-        assert "not downloaded by django-tailwind-cli" in captured.out
-        assert self.binary.read_bytes() == b"official-cli"
+        assert "Point TAILWIND_CLI_PATH at a directory" in captured.out
 
-    def test_download_cli_does_not_claim_the_binary_is_kept(
-        self, settings: LazySettings, mocker: MockerFixture, recwarn: pytest.WarningsRecorder
-    ):
-        """The mismatch warning says the file is left as it is — not true when we are replacing it."""
+    def test_download_cli_warns_about_the_version(self, settings: LazySettings, mocker: MockerFixture):
         settings.TAILWIND_CLI_VERSION = "4.1.3"
         self._detect(mocker, "4.0.0")
-        mocker.patch(
-            "django_tailwind_cli.utils.http.download_with_progress",
-            side_effect=partial(write_fake_cli, content=b"official-cli"),
-        )
 
-        call_command("tailwind", "download_cli")
+        with pytest.warns(UserWarning, match="4.1.3.*4.0.0"):
+            call_command("tailwind", "download_cli")
 
-        assert [w for w in recwarn.list if "reports version" in str(w.message)] == []
+    def test_remove_cli_keeps_the_binary(self, capsys: CaptureFixture[str]):
+        call_command("tailwind", "remove_cli")
+
+        assert self.binary.exists()
+        assert "Refusing to remove" in capsys.readouterr().out
 
     def test_a_matching_binary_version_is_quiet(
         self, settings: LazySettings, mocker: MockerFixture, recwarn: pytest.WarningsRecorder
@@ -1282,7 +1277,8 @@ class TestDaisyUiPluginDownload:
         assert self.download.call_count == 2
         assert "/v5.9.0/" in self.download.call_args_list[0].args[0]
 
-    def test_download_cli_downloads_the_plugin_again(self):
+    def test_download_cli_downloads_the_plugin_again(self, settings: LazySettings):
+        del settings.TAILWIND_CLI_PATH  # download_cli only replaces a binary in the managed directory
         call_command("tailwind", "build")
         self.download.reset_mock()
 
@@ -1478,7 +1474,7 @@ class TestDaisyUiPluginWithSystemBinary:
 
 
 class TestDaisyUiPluginWithAnOwnBinary:
-    """download_cli replaces the binary at TAILWIND_CLI_PATH, so missing bundles must not send the user there."""
+    """The bundles are downloaded for an executable at TAILWIND_CLI_PATH, and the executable stays."""
 
     @pytest.fixture(autouse=True)
     def own_binary(
@@ -1498,13 +1494,13 @@ class TestDaisyUiPluginWithAnOwnBinary:
             "django_tailwind_cli.utils.http.download_with_progress", side_effect=write_fake_cli
         )
 
-    def test_missing_bundles_name_the_setting(self, settings: LazySettings):
+    def test_download_cli_downloads_only_the_bundles(self, settings: LazySettings):
         settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False
 
-        with pytest.raises(CommandError, match="TAILWIND_CLI_AUTOMATIC_DOWNLOAD = True") as excinfo:
-            call_command("tailwind", "build")
+        call_command("tailwind", "download_cli")
 
-        assert "Run 'manage.py tailwind download_cli'" not in str(excinfo.value)
+        assert self.download.call_count == 2
+        assert self.binary.read_bytes() == self.content
 
     def test_the_automatic_download_keeps_the_binary(self, settings: LazySettings):
         settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = True

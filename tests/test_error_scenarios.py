@@ -189,12 +189,15 @@ class TestNetworkErrorScenarios:
     @pytest.mark.parametrize("message", ["Network error", "Content-Length mismatch: expected 10 bytes, received 4"])
     def test_cli_download_failure_preserves_binary_and_reports_error(
         self,
-        tmp_project_with_cli: Path,
+        tmp_project: Path,  # noqa: ARG002  (requested for its side effect)
+        settings: LazySettings,
         capsys: CaptureFixture[str],
         message: str,
     ):
-        before = tmp_project_with_cli.read_bytes()
-        before_mode = tmp_project_with_cli.stat().st_mode
+        del settings.TAILWIND_CLI_PATH  # download_cli only replaces a binary in the managed directory
+        cli_path = install_fake_cli(get_config().cli_path)
+        before = cli_path.read_bytes()
+        before_mode = cli_path.stat().st_mode
         with patch(
             "django_tailwind_cli.utils.http.download_with_progress",
             side_effect=http.RequestError(message),
@@ -202,8 +205,8 @@ class TestNetworkErrorScenarios:
             with pytest.raises(CommandError, match=f"Failed to download Tailwind CSS CLI: {message}"):
                 call_command("tailwind", "download_cli")
 
-        assert tmp_project_with_cli.read_bytes() == before
-        assert tmp_project_with_cli.stat().st_mode == before_mode
+        assert cli_path.read_bytes() == before
+        assert cli_path.stat().st_mode == before_mode
         assert "Download completed!" not in capsys.readouterr().out
 
     def test_version_cache_corruption_handling(self, settings: LazySettings, tmp_path: Path, version_cache_path: Path):

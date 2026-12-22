@@ -89,6 +89,7 @@ python manage.py tailwind runserver --server-command dev --watch ../shared
 ### download_cli
 
 Run `python manage.py tailwind download_cli` to download the CLI without building anything. It fetches the correct version for your platform and stores it in the path configured by the `TAILWIND_CLI_PATH` setting.
+It keeps a binary of your own at that path. With daisyUI, it also downloads the plugin bundles.
 
 ### config
 
@@ -141,7 +142,7 @@ Areas covered:
 ### remove_cli
 
 Run `python manage.py tailwind remove_cli` to remove the installed CLI binary.
-It also removes downloaded daisyUI bundles and their version marker. A system binary (`TAILWIND_CLI_USE_SYSTEM_BINARY = True`) stays in place.
+It also removes downloaded daisyUI bundles and their version marker. A system binary (`TAILWIND_CLI_USE_SYSTEM_BINARY = True`) and a binary of your own at `TAILWIND_CLI_PATH` stay in place.
 
 ## Use with Docker Compose
 

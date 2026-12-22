@@ -272,6 +272,7 @@ def download_cli() -> None:
     Notes:
         - This is usually done automatically on first build/watch
         - Re-run to update to a newer version
+        - Keeps a binary of your own at TAILWIND_CLI_PATH
         - Internet connection required
         - No Node.js or npm required!
     """
@@ -548,6 +549,13 @@ def remove_cli() -> None:
             f"Refusing to remove system Tailwind CSS CLI at '{c.cli_path}'. "
             "It was installed outside of django-tailwind-cli (e.g. via Homebrew) and must be "
             "uninstalled the same way.",
+            fg="yellow",
+        )
+        return
+
+    if not c.manages_cli_binary:
+        click.secho(
+            f"Refusing to remove '{c.cli_path}'. It was not downloaded by django-tailwind-cli.",
             fg="yellow",
         )
         return
