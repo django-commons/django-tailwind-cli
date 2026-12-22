@@ -78,10 +78,10 @@ Continue with [Running the development server](workflow.md#running-the-developme
 
 ### Django Extensions
 
-Install the extra to use `runserver_plus` and its Werkzeug debugger:
+Install both packages to use `runserver_plus` and its Werkzeug debugger:
 
 ```shell
-python -m pip install "django-tailwind-cli[django-extensions]"
+python -m pip install django-extensions werkzeug
 ```
 
 Add `django_extensions` to `INSTALLED_APPS` and select `runserver_plus` as the server:
@@ -98,6 +98,9 @@ python manage.py tailwind runserver --print-sql
 ```
 
 See [runserver](usage.md#runserver) for selecting the server on the command line.
+
+The extra `django-tailwind-cli[django-extensions]` is deprecated and will be removed in a later release.
+Replace it in your requirements with `django-extensions` and `werkzeug`.
 
 ### A system-installed Tailwind CSS CLI
 
