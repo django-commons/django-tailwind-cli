@@ -101,6 +101,9 @@ shows the rest.
 Keep the message short — a title plus one or two sentences on the _why_. The diff already shows
 what changed, and test counts or coverage numbers belong in the pull request, not in the history.
 
+Pull requests land as merge commits, so every commit on the branch ends up in `main`. Clean up
+fixup commits before the merge.
+
 Commit under your own name and without bot co-author trailers. Whatever tools you used, the change
 is yours.
 
