@@ -9,8 +9,9 @@ rather than in ``tailwind.py``, so the command module stays about the commands, 
 django-click import sits in one file.
 
 None of the four is specific to this package: they are django-click defects that any project using
-it would hit. This module is meant to be a bridge, not a permanent private fork of django-click's
-semantics — see the bean ``django-tailwind-cli-96c3`` for the upstream report, and delete whichever
+it would hit. This module is a bridge, not a permanent private fork of django-click's semantics.
+The gaps are reported upstream in https://github.com/django-commons/django-click/issues/82 and, for
+the system checks, in https://github.com/django-commons/django-click/issues/58. Delete whichever
 part lands upstream.
 """
 
