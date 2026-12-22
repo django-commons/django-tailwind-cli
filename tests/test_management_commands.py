@@ -291,9 +291,6 @@ class TestProcessManagementCommands:
         mock_manager_instance.start_concurrent_processes.return_value = None
         self.mock_process_manager.return_value = mock_manager_instance
 
-        # Mock importlib checks for django-extensions
-        self.mock_find_spec = mocker.patch("importlib.util.find_spec")
-
     def _spawned_server(self) -> list[str]:
         """Return the server command the spawned subprocess runs, with its arguments."""
         _, server_cmd = self.mock_process_manager.return_value.start_concurrent_processes.call_args.args
@@ -315,10 +312,8 @@ class TestProcessManagementCommands:
         self.mock_process_manager.assert_not_called()
 
     @pytest.mark.timeout(3)  # Short timeout since these should be fast
-    def test_runserver_without_django_extensions(self, capsys: CaptureFixture[str]):
-        """Test runserver when django-extensions is not available."""
-        self.mock_find_spec.return_value = None  # django-extensions not found
-
+    def test_runserver_starts_without_a_deprecation_warning(self, capsys: CaptureFixture[str]):
+        """Only --force-default-runserver prints one."""
         call_command("tailwind", "runserver")
 
         # Verify ProcessManager was called
@@ -328,25 +323,8 @@ class TestProcessManagementCommands:
         assert "deprecated" not in capsys.readouterr().err
 
     @pytest.mark.timeout(3)
-    def test_runserver_with_django_extensions(self):
-        """Test runserver when django-extensions is available."""
-
-        # Mock both django-extensions and werkzeug as available
-        def mock_find_spec(name: str) -> object | None:
-            return Mock() if name in ["django_extensions", "werkzeug"] else None
-
-        self.mock_find_spec.side_effect = mock_find_spec
-
-        call_command("tailwind", "runserver")
-
-        # Should still use ProcessManager
-        self.mock_process_manager.assert_called_once()
-
-    @pytest.mark.timeout(3)
     def test_runserver_with_custom_port(self):
         """Test runserver with custom port."""
-        self.mock_find_spec.return_value = None
-
         call_command("tailwind", "runserver", "8080")
 
         # Verify the command was processed
@@ -355,8 +333,6 @@ class TestProcessManagementCommands:
     @pytest.mark.timeout(3)
     def test_runserver_forwards_unknown_flags_in_argv_order(self):
         """Unknown flags and positional args are forwarded verbatim to the underlying command."""
-        self.mock_find_spec.return_value = None  # plain runserver branch
-
         call_command("tailwind", "runserver", "8080", "--noreload", "--nothreading")
 
         mock_instance = self.mock_process_manager.return_value
@@ -377,27 +353,13 @@ class TestProcessManagementCommands:
 
     @pytest.mark.timeout(3)
     @pytest.mark.usefixtures("django_extensions_installed")
-    def test_runserver_picks_runserver_plus_when_extensions_installed(self):
-        """With django_extensions in INSTALLED_APPS and werkzeug available, runserver_plus is selected."""
+    def test_runserver_is_the_default_with_django_extensions_installed(self):
+        """Only the option or the setting selects runserver_plus."""
         call_command("tailwind", "runserver")
 
-        assert self._spawned_server()[0] == "runserver_plus"
+        assert self._spawned_server() == ["runserver"]
 
     @pytest.mark.timeout(3)
-    def test_runserver_needs_django_extensions_in_installed_apps(self):
-        """django-extensions in the environment alone does not register runserver_plus."""
-
-        def mock_find_spec(name: str) -> object | None:
-            return Mock() if name in ["django_extensions", "werkzeug"] else None
-
-        self.mock_find_spec.side_effect = mock_find_spec
-
-        call_command("tailwind", "runserver")
-
-        assert self._spawned_server()[0] == "runserver"
-
-    @pytest.mark.timeout(3)
-    @pytest.mark.usefixtures("django_extensions_installed")
     def test_runserver_respects_force_default_runserver(self, capsys: CaptureFixture[str]):
         """--force-default-runserver pins the command to plain runserver, and says it is deprecated."""
         call_command("tailwind", "runserver", "--force-default-runserver")
@@ -407,11 +369,10 @@ class TestProcessManagementCommands:
         err = capsys.readouterr().err
         assert "--force-default-runserver is deprecated" in err
         assert "--server-command runserver" in err
-        assert "4.12.0" in err
+        assert "no effect" not in err
 
     @pytest.mark.timeout(3)
-    @pytest.mark.usefixtures("django_extensions_installed")
-    @pytest.mark.parametrize("setting", ["runserver", "fake_devserver"])
+    @pytest.mark.parametrize("setting", ["runserver", "runserver_plus", "fake_devserver"])
     def test_force_default_runserver_overrides_the_setting(self, settings: LazySettings, setting: str):
         """The flag is the deprecated spelling of --server-command runserver, which wins over the setting."""
         settings.TAILWIND_CLI_SERVER_COMMAND = setting
@@ -421,7 +382,6 @@ class TestProcessManagementCommands:
         assert self._spawned_server() == ["runserver"]
 
     @pytest.mark.timeout(3)
-    @pytest.mark.usefixtures("django_extensions_installed")
     def test_force_default_runserver_agrees_with_server_command_runserver(self):
         """Both ask for runserver, so a script that keeps the old flag still starts the server."""
         call_command("tailwind", "runserver", "--force-default-runserver", "--server-command", "runserver")
@@ -429,9 +389,8 @@ class TestProcessManagementCommands:
         assert self._spawned_server() == ["runserver"]
 
     @pytest.mark.timeout(3)
-    @pytest.mark.usefixtures("django_extensions_installed")
     def test_runserver_runs_the_server_command_given_on_the_command_line(self):
-        """--server-command names the command the server subprocess runs, ahead of autodetection."""
+        """--server-command names the command the server subprocess runs."""
         call_command("tailwind", "runserver", "--server-command", "fake_devserver", "8080", "--watch", "src")
 
         assert self._spawned_server() == ["fake_devserver", "8080", "--watch", "src"]
@@ -449,7 +408,6 @@ class TestProcessManagementCommands:
     def test_runserver_server_command_option_overrides_the_setting(self, settings: LazySettings):
         """The command line wins over TAILWIND_CLI_SERVER_COMMAND."""
         settings.TAILWIND_CLI_SERVER_COMMAND = "fake_devserver"
-        self.mock_find_spec.return_value = None
 
         call_command("tailwind", "runserver", "--server-command", "runserver")
 
@@ -472,10 +430,10 @@ class TestProcessManagementCommands:
 
     @pytest.mark.timeout(3)
     def test_runserver_rejects_an_empty_server_command_setting(self, settings: LazySettings):
-        """An empty TAILWIND_CLI_SERVER_COMMAND is a mistake, not a request for autodetection."""
+        """An empty TAILWIND_CLI_SERVER_COMMAND is a mistake, not a request for the default."""
         settings.TAILWIND_CLI_SERVER_COMMAND = ""
 
-        with pytest.raises(CommandError, match="TAILWIND_CLI_SERVER_COMMAND"):
+        with pytest.raises(CommandError, match="TAILWIND_CLI_SERVER_COMMAND must not be empty.*start runserver"):
             call_command("tailwind", "runserver")
 
         self.mock_process_manager.assert_not_called()

@@ -487,6 +487,7 @@ time.sleep(30)
 _CSS_MAP_ENV = "TEST_TAILWIND_CLI_CSS_MAP"
 # Puts the source CSS into STATICFILES_DIRS, which raises django_tailwind_cli.W001.
 _WARNING_ENV = "TEST_TAILWIND_CLI_WARNING"
+_EXTENSIONS_ENV = "TEST_DJANGO_EXTENSIONS"
 _MANAGE_PY = f"""\
 import os
 import sys
@@ -505,6 +506,8 @@ if os.environ.get("{_CSS_MAP_ENV}"):
     settings.TAILWIND_CLI_CSS_MAP = [("admin.css", "admin.output.css"), ("web.css", "web.output.css")]
 if os.environ.get("{_WARNING_ENV}"):
     settings.TAILWIND_CLI_SRC_CSS = base / "assets" / "source.css"
+if os.environ.get("{_EXTENSIONS_ENV}"):
+    settings.INSTALLED_APPS = [*settings.INSTALLED_APPS, "django_extensions"]
 django.setup()
 
 from django_tailwind_cli.management.commands import _process
@@ -524,6 +527,7 @@ def _start_manage_py(
     *,
     multi: bool = False,
     warning: bool = False,
+    extensions: bool = False,
     parent: list[str] | None = None,
     **popen_kwargs: Any,
 ) -> subprocess.Popen[Any]:
@@ -541,6 +545,8 @@ def _start_manage_py(
         env[_CSS_MAP_ENV] = "1"
     if warning:
         env[_WARNING_ENV] = "1"
+    if extensions:
+        env[_EXTENSIONS_ENV] = "1"
     return subprocess.Popen(
         [*(parent or []), sys.executable, str(manage_py), *args], cwd=tmp_path, env=env, **popen_kwargs
     )
@@ -589,7 +595,7 @@ def _is_running(pid: int, kill: Callable[[int, int], None] = os.kill) -> bool:
     return True
 
 
-_RUNSERVER = ["tailwind", "runserver", "--force-default-runserver", "127.0.0.1:0"]
+_RUNSERVER = ["tailwind", "runserver", "127.0.0.1:0"]
 _CUSTOM_SERVER = ["tailwind", "runserver", "--server-command", "fake_devserver", "127.0.0.1:0"]
 # A server that replaces its process with exec, as dj-spry does.
 _EXEC_SERVER = [*_CUSTOM_SERVER, "--exec"]
@@ -667,6 +673,44 @@ def test_processes_after_sigkill(
         process.wait()
         if process.stdout is not None:
             process.stdout.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize(
+    "option,expected",
+    [
+        ([], b"Starting development server at"),
+        (["--server-command", "runserver_plus"], b"Running on"),
+    ],
+    ids=["default", "runserver_plus"],
+)
+def test_the_server_with_django_extensions_installed(tmp_path: Path, option: list[str], expected: bytes):
+    """Django's runserver is the default, and runserver_plus starts on request."""
+    install_stdin_wait_cli(tmp_path / "tailwindcss")
+    process = _start_manage_py(
+        tmp_path,
+        ["tailwind", "runserver", *option, "127.0.0.1:0"],
+        extensions=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    banners = (b"Starting development server at", b"Running on")
+    output = b""
+    try:
+        assert process.stdout is not None
+        for line in process.stdout:
+            output += line
+            if any(banner in line for banner in banners):
+                break
+        assert expected in output, output.decode()
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        process.stdout.close()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")

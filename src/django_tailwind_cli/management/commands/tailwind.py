@@ -11,7 +11,7 @@ from django.core.management import execute_from_command_line, get_commands
 from django.core.management.base import CommandError
 
 from django_tailwind_cli import __version__
-from django_tailwind_cli.config import default_server_command, get_config, get_server_command
+from django_tailwind_cli.config import get_config, get_server_command
 from django_tailwind_cli.management.commands._group import group
 from django_tailwind_cli.management.commands._errors import handle_command_errors
 from django_tailwind_cli.management.commands._build import (
@@ -562,7 +562,7 @@ def remove_cli() -> None:
 def _validate_server_command(name: str, source: str) -> None:
     """Raise CommandError unless `name` is a management command `tailwind runserver` can start."""
     if not name:
-        raise CommandError(f"{source} must not be empty. Remove it to let `tailwind runserver` pick the server.")
+        raise CommandError(f"{source} must not be empty. Remove it to start runserver.")
     if name not in get_commands():
         raise CommandError(
             f"{source} names '{name}', which is not a management command of this project. "
@@ -582,7 +582,7 @@ def _validate_server_command(name: str, source: str) -> None:
 @click.option(
     "--force-default-runserver",
     is_flag=True,
-    help="Deprecated: use --server-command runserver. From 4.12.0, runserver is the default.",
+    help="Deprecated: use --server-command runserver.",
 )
 @click.option(
     "--server-command",
@@ -604,27 +604,22 @@ def runserver(
     Combines `tailwind watch` and Django's runserver in one terminal, with
     signal-clean shutdown of both processes on Ctrl+C. `--server-command NAME` or the
     TAILWIND_CLI_SERVER_COMMAND setting starts another management command, such as
-    runserver_plus. Up to 4.11, runserver_plus is the default when `django_extensions` is in
-    INSTALLED_APPS and `werkzeug` is installed. From 4.12.0, the default is runserver.
+    runserver_plus. The default is runserver.
 
     \b
     All positional arguments and options other than `--force-default-runserver`
     and `--server-command` are forwarded verbatim to the underlying server command. That means every
-    runserver / runserver_plus flag is supported, including ones this wrapper
-    does not know about:
+    flag of that command is supported, including ones this wrapper does not know about:
 
     \b
         python manage.py tailwind runserver
         python manage.py tailwind runserver 8080
         python manage.py tailwind runserver 0.0.0.0:8000 --noreload
-        python manage.py tailwind runserver --print-sql --ipdb
-        python manage.py tailwind runserver --extra-file .env --reloader-interval 5
         python manage.py tailwind runserver --server-command dev   (with dj-spry)
 
     \b
     For the full list of forwarded flags, see:
         python manage.py runserver --help
-        python manage.py runserver_plus --help   (with django-extensions)
     """
     if run_server_command:
         # Django's runserver does not read the lifeline, so this command does before starting it.
@@ -635,8 +630,7 @@ def runserver(
 
     if force_default_runserver:
         click.secho(
-            "--force-default-runserver is deprecated. Use --server-command runserver. "
-            "From 4.12.0, runserver is the default and the option has no effect.",
+            "--force-default-runserver is deprecated. Use --server-command runserver.",
             fg="yellow",
             err=True,
         )
@@ -670,7 +664,7 @@ def runserver(
 
     # The checks would otherwise print once more from the watcher.
     watch_cmd = [sys.executable, "manage.py", "tailwind", "watch", "--skip-checks"]
-    server_command = server_command or default_server_command()
+    server_command = server_command or "runserver"
     if server_command in ("runserver", "runserver_plus"):
         # After "--", the subprocess's click forwards every argument without parsing it again.
         server_cmd = [

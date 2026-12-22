@@ -115,7 +115,6 @@ python manage.py tailwind troubleshoot
 - [Full documentation](https://django-tailwind-cli.rtfd.io/)
 - [Tailwind CSS documentation](https://tailwindcss.com)
 - [DaisyUI components](https://daisyui.com)
-- [Django Extensions](https://django-extensions.readthedocs.io/) — provides `runserver_plus`
 - [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) — VS Code extension
 - [Django Commons](https://github.com/django-commons)
 

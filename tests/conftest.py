@@ -264,7 +264,7 @@ def stub_subprocess_run(mocker: MockerFixture) -> MagicMock:
 
 @pytest.fixture
 def django_extensions_installed(mocker: MockerFixture) -> None:
-    """`django_extensions` in INSTALLED_APPS and `werkzeug` importable, so runserver_plus is the default."""
+    """`django_extensions` in INSTALLED_APPS and `werkzeug` importable, so runserver_plus can run."""
     from django.apps import apps
 
     mocker.patch.object(apps, "is_installed", side_effect=lambda name: name == "django_extensions")

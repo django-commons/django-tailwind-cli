@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### 💥 Breaking Changes
+- **`tailwind runserver` starts `runserver` by default, also with `django_extensions` installed.** 4.11.0 announced this change. Set `TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"` to keep `runserver_plus`. Without it, `runserver_plus` options such as `--print-sql` need `--server-command runserver_plus`. The system check `django_tailwind_cli.W004` reports affected projects.
+
+### ⚠️ Deprecations
+- **`--force-default-runserver` stays a deprecated alias of `--server-command runserver`.** 4.11.0 announced that it has no effect from 4.12.0. That would start `runserver_plus` in projects that set `TAILWIND_CLI_SERVER_COMMAND` to it.
+
 ## 4.11.0 (2026-12-18)
 
 ### ✨ New Features

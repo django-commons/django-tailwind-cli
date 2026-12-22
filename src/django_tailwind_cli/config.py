@@ -5,7 +5,6 @@ https://django-tailwind-cli.readthedocs.io/latest/settings.html
 """
 
 import functools
-import importlib.util
 import os
 import platform
 import re
@@ -19,7 +18,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 from django_tailwind_cli.utils import http
-from django.apps import apps
 from django.conf import settings
 from semver import Version
 
@@ -271,23 +269,12 @@ def _validate_css_settings() -> None:
 
 
 def get_server_command() -> str | None:
-    """Return TAILWIND_CLI_SERVER_COMMAND, or None when `tailwind runserver` picks the command itself.
+    """Return TAILWIND_CLI_SERVER_COMMAND, or None when the project does not set it.
 
     This is not part of `Config`: `get_config()` can look up the latest release, and
     `tailwind runserver` needs no version to start its subprocesses.
     """
     return getattr(settings, "TAILWIND_CLI_SERVER_COMMAND", None)
-
-
-def default_server_command() -> str:
-    """Return the server `tailwind runserver` starts when no server command is set.
-
-    runserver_plus exists only with django_extensions in INSTALLED_APPS, and it needs werkzeug.
-    Picking it is deprecated: from 4.12.0 the default is runserver.
-    """
-    if apps.is_installed("django_extensions") and importlib.util.find_spec("werkzeug") is not None:
-        return "runserver_plus"
-    return "runserver"
 
 
 def get_platform_info() -> PlatformInfo:
