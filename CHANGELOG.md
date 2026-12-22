@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 4.12.0 (2026-12-22)
 
 ### 💥 Breaking Changes
 - **`tailwind runserver` starts `runserver` by default, also with `django_extensions` installed.** 4.11.0 announced this change. Set `TAILWIND_CLI_SERVER_COMMAND = "runserver_plus"` to keep `runserver_plus`. Without it, `runserver_plus` options such as `--print-sql` need `--server-command runserver_plus`. The system check `django_tailwind_cli.W004` reports affected projects.
 - **daisyUI comes with the official Tailwind CLI by default.** `TAILWIND_CLI_DAISY_UI_SOURCE` now defaults to `"plugin"` instead of `"extra"`. A project that only sets `TAILWIND_CLI_USE_DAISY_UI = True` needs no change. A source CSS of your own must load the plugin by its path, and `django_tailwind_cli.W003` names the lines. Set `TAILWIND_CLI_DAISY_UI_SOURCE = "extra"` to keep tailwind-cli-extra for now. The [migration guide](https://django-tailwind-cli.readthedocs.io/latest/daisyui.html) describes the switch.
-- **The `tailwind` commands stop if a setting still belongs to tailwind-cli-extra.** This applies to projects with daisyUI and without `TAILWIND_CLI_DAISY_UI_SOURCE`. Examples are `TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"` or `TAILWIND_CLI_VERSION = "2.10.35"`. The message names the setting. Your own repository or binary keeps working. `django_tailwind_cli.W002` now also reports a local `tailwindcss-extra` binary. The system check `django_tailwind_cli.W005` reports the same setup.
+- **The `tailwind` commands stop if a setting still belongs to tailwind-cli-extra.** This applies to projects with daisyUI and without `TAILWIND_CLI_DAISY_UI_SOURCE`. Examples are `TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"` or `TAILWIND_CLI_VERSION = "2.10.35"`. The message names the setting. The system check `django_tailwind_cli.W005` reports the same setup. Your own repository or binary keeps working. `django_tailwind_cli.W002` now also reports a local `tailwindcss-extra` binary.
 
 ### 🐛 Bug Fixes
 - **A generated source CSS directly in `BASE_DIR` loads daisyUI.** It referenced `.django_tailwind_cli/daisyui.mjs` without a leading `./`, and the CLI failed with "Can't resolve".
