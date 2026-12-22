@@ -91,7 +91,7 @@ When enabled:
 
 - The automatic download is skipped entirely — no network calls, no files created under `TAILWIND_CLI_PATH`.
 - `python manage.py tailwind remove_cli` refuses to delete the binary (since the library did not install it).
-- With `TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"`, `build` and `watch` do not download the daisyUI bundles either.
+- With `TAILWIND_CLI_USE_DAISY_UI = True`, `build` and `watch` do not download the daisyUI bundles either.
   Run `python manage.py tailwind download_cli` once to fetch them.
 - If `TAILWIND_CLI_VERSION` is pinned to a specific version and the system binary reports a different version, a warning is emitted so you can reconcile the discrepancy. No warning is issued when `TAILWIND_CLI_VERSION = "latest"`. The check runs on `build`, `watch`, `runserver` and `setup` — reading the version means running the binary, which has no business happening while a template renders.
 
@@ -128,14 +128,16 @@ This setting only changes the default; the `build` command also accepts an expli
 
 **Default**: `"tailwindlabs/tailwindcss"`
 
-Specifies the repository from which the CLI is downloaded. This is useful if you are using a customized version of the CLI, such as [tailwind-cli-extra](https://github.com/dobicinaitis/tailwind-cli-extra).
+Specifies the repository from which the CLI is downloaded. This is useful if you build and publish your own version of the CLI.
 
 :::{warning}
 If you use this option, ensure that you update the `TAILWIND_CLI_VERSION` to match the version of the customized CLI you are using. Additionally, you may need to update the `TAILWIND_CLI_ASSET_NAME` if the asset name is different. See the example below.
 :::
 
-With `TAILWIND_CLI_USE_DAISY_UI = True`, the official repository requires `TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"`.
-Otherwise the commands fail with a `ConfigurationError`.
+With `TAILWIND_CLI_USE_DAISY_UI = True`, your own CLI loads the daisyUI bundles that the library downloads.
+[tailwind-cli-extra](https://github.com/dobicinaitis/tailwind-cli-extra) is deprecated as a daisyUI source.
+See [`TAILWIND_CLI_DAISY_UI_SOURCE`](#tailwind_cli_daisy_ui_source).
+To use a local binary, set [`TAILWIND_CLI_PATH`](#tailwind_cli_path) or [`TAILWIND_CLI_USE_SYSTEM_BINARY`](#tailwind_cli_use_system_binary).
 
 ### TAILWIND_CLI_ASSET_NAME
 
@@ -143,13 +145,15 @@ Otherwise the commands fail with a `ConfigurationError`.
 
 Specifies the name of the asset to download from the repository.
 
-This option is particularly useful if the customized repository you are using has a different name for the Tailwind CLI asset. For example, the asset name for [tailwind-cli-extra](https://github.com/dobicinaitis/tailwind-cli-extra/releases/latest/) is `tailwindcss-extra`.
+This option is particularly useful if the customized repository you are using has a different name for the Tailwind CLI asset.
+The library appends the platform, for example `my-tailwindcss-linux-x64`.
 
 :::{note}
 Here is a full example of using a custom repository and asset name:
 ```python
-TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"
-TAILWIND_CLI_ASSET_NAME = "tailwindcss-extra"
+TAILWIND_CLI_SRC_REPO = "your-name/your-tailwind-build"
+TAILWIND_CLI_ASSET_NAME = "my-tailwindcss"
+TAILWIND_CLI_VERSION = "1.2.0"  # a release of that repository
 ```
 :::
 
@@ -213,7 +217,7 @@ Without daisyUI, that is:
 @import "tailwindcss";
 ```
 
-With `TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"`, the library loads daisyUI from the managed directory.
+With daisyUI, the library loads its bundle from the managed directory.
 The path is relative to the source CSS file:
 ```css
 @import "tailwindcss";
@@ -221,7 +225,7 @@ The path is relative to the source CSS file:
 @plugin "./daisyui.mjs";
 ```
 
-With the deprecated default, `"extra"`, it writes:
+With the deprecated `TAILWIND_CLI_DAISY_UI_SOURCE = "extra"`, it writes:
 ```css
 @import "tailwindcss";
 @plugin "daisyui";
@@ -229,7 +233,7 @@ With the deprecated default, `"extra"`, it writes:
 
 ### TAILWIND_CLI_DAISY_UI_SOURCE
 
-**Default**: `"extra"`
+**Default**: `"plugin"` (up to 4.11: `"extra"`)
 
 Selects how daisyUI reaches the Tailwind CLI when `TAILWIND_CLI_USE_DAISY_UI = True`.
 
@@ -244,15 +248,23 @@ Selects how daisyUI reaches the Tailwind CLI when `TAILWIND_CLI_USE_DAISY_UI = T
 
 Neither source needs Node.js.
 
-```python
-# settings.py
-TAILWIND_CLI_USE_DAISY_UI = True
-TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
-```
+Without this setting, the `tailwind` commands stop if another setting still selects tailwind-cli-extra.
+The system check `django_tailwind_cli.W005` reports the same setup.
+These settings trigger it:
+
+- `TAILWIND_CLI_SRC_REPO` is `"dobicinaitis/tailwind-cli-extra"`.
+- `TAILWIND_CLI_PATH` points at a binary whose name starts with `tailwindcss-extra`.
+- `TAILWIND_CLI_SYSTEM_BINARY_NAME` names such a binary and `TAILWIND_CLI_USE_SYSTEM_BINARY` is `True`.
+- `TAILWIND_CLI_ASSET_NAME` is `"tailwindcss-extra"` with the official CLI.
+- `TAILWIND_CLI_VERSION` is below 4 with the official CLI.
+
+Remove the setting to use the official CLI.
+Your own repository does not trigger it.
+Your own binary does not trigger it if its name does not start with `tailwindcss`.
 
 :::{warning}
 The official CLI cannot resolve `@plugin "daisyui";`.
-A source CSS of your own must load the plugin by its path when you switch to `"plugin"`.
+A source CSS of your own must load the plugin by its path.
 The system check `django_tailwind_cli.W003` reports a file that still loads daisyUI by name.
 See the [migration guide](daisyui.md#3-update-your-own-source-css).
 :::
@@ -261,7 +273,7 @@ See the [migration guide](daisyui.md#3-update-your-own-source-css).
 
 **Default**: `"latest"`
 
-The daisyUI version to download with `TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"`.
+The daisyUI version to download. It has no effect with `TAILWIND_CLI_DAISY_UI_SOURCE = "extra"`.
 `"latest"` resolves the newest daisyUI release, as `TAILWIND_CLI_VERSION` does for Tailwind.
 Pin a version for reproducible builds.
 
@@ -352,11 +364,10 @@ Example content of `src/styles/main.css`:
 
 ### DaisyUI
 
-These two settings use the official Tailwind CLI with daisyUI:
+This setting enables daisyUI:
 
 ```python
 TAILWIND_CLI_USE_DAISY_UI = True
-TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
 ```
 
 The library then writes the source CSS itself.
@@ -364,7 +375,6 @@ For theme configuration, point `TAILWIND_CLI_SRC_CSS` at a file of your own:
 
 ```python
 TAILWIND_CLI_USE_DAISY_UI = True
-TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
 TAILWIND_CLI_SRC_CSS = "src/styles/daisyui.css"
 ```
 
@@ -397,7 +407,7 @@ A custom theme uses the second bundle, `daisyui-theme.mjs`:
 
 #### tailwind-cli-extra (deprecated)
 
-Without `TAILWIND_CLI_DAISY_UI_SOURCE`, daisyUI comes from tailwind-cli-extra.
+With `TAILWIND_CLI_DAISY_UI_SOURCE = "extra"`, daisyUI comes from tailwind-cli-extra.
 This CLI build resolves `@plugin "daisyui";` by name:
 
 ```css

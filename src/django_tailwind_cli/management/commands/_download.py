@@ -193,9 +193,16 @@ def ensure_daisy_ui_plugin(*, force_download: bool = False) -> None:
         if present:
             return
         missing = ", ".join(str(path) for path in files.values() if not path.exists())
+        if c.manages_cli_binary or c.uses_system_binary:
+            solution = "Run 'manage.py tailwind download_cli' or download them manually."
+        else:
+            # download_cli would replace the user's binary at TAILWIND_CLI_PATH.
+            solution = (
+                "Set TAILWIND_CLI_AUTOMATIC_DOWNLOAD = True or download them manually. "
+                "The automatic download does not replace the binary at TAILWIND_CLI_PATH."
+            )
         raise CommandError(
-            f"daisyUI plugin files are missing: {missing}. Automatic download is deactivated. "
-            "Run 'manage.py tailwind download_cli' or download them manually."
+            f"daisyUI plugin files are missing: {missing}. Automatic download is deactivated. {solution}"
         )
 
     click.secho(f"Downloading daisyUI {c.daisy_ui_version_str} to '{plugin_dir}'.", fg="yellow")

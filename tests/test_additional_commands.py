@@ -69,6 +69,7 @@ class TestConfigCommand:
     def test_config_command_with_daisy_ui(self, settings: LazySettings, capsys: CaptureFixture[str]):
         """Test config command shows correct DaisyUI status when enabled."""
         settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
         call_command("tailwind", "config")
         captured = capsys.readouterr()
 

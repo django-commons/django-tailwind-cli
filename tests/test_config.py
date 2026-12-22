@@ -5,8 +5,8 @@ import pytest
 from pytest_django import Settings
 from pytest_mock import MockerFixture
 
-from django_tailwind_cli.config import get_config, get_version
-from tests.helpers import answer_release_lookup
+from django_tailwind_cli.config import ConfigurationError, get_config, get_version
+from tests.helpers import answer_release_lookup, install_fake_cli
 
 
 pytestmark = pytest.mark.usefixtures("fake_project_settings")
@@ -114,6 +114,7 @@ def test_get_version_with_daisyui_enabled_latest(settings: Settings, mocker: Moc
         cache_path.unlink()
 
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
     settings.TAILWIND_CLI_VERSION = "latest"
 
     # Mock successful redirect to a generic valid DaisyUI version
@@ -150,6 +151,7 @@ def test_get_version_with_daisyui_fallback_when_network_fails(settings: Settings
         cache_path.unlink()
 
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
     settings.TAILWIND_CLI_VERSION = "latest"
 
     # Mock failed network request
@@ -394,6 +396,7 @@ def test_daisy_ui_support(
         cache_path.unlink()
 
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
     test_version = "7.6.5"
     request_get = mocker.patch("django_tailwind_cli.utils.http.fetch_redirect_location")
     request_get.return_value = (
@@ -610,6 +613,7 @@ def test_system_binary_daisyui_default_name(settings: Settings, mocker: MockerFi
     """When DaisyUI is enabled, the default system binary name is tailwindcss-extra."""
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
     which_mock = mocker.patch("shutil.which", return_value="/opt/homebrew/bin/tailwindcss-extra")
     mocker.patch("django_tailwind_cli.config.detect_binary_version", return_value=None)
 
@@ -900,13 +904,150 @@ class TestDaisyUiPluginSource:
         which_mock.assert_called_once_with("tailwindcss")
 
 
-def test_daisy_ui_source_defaults_to_extra(settings: Settings):
+def test_daisy_ui_source_defaults_to_the_plugin(settings: Settings):
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_VERSION = "4.1.3"
+    settings.TAILWIND_CLI_DAISY_UI_VERSION = "5.8.2"
 
     c = get_config()
 
-    assert c.daisy_ui_source == "extra"
-    assert c.daisy_ui_plugin_files == {}
+    assert c.daisy_ui_source == "plugin"
+    assert "github.com/tailwindlabs/tailwindcss/" in c.download_url
+    assert set(c.daisy_ui_plugin_files) == {"daisyui.mjs", "daisyui-theme.mjs"}
+
+
+class TestSettingsLeftFromCliExtra:
+    """Up to 4.11 daisyUI came from tailwind-cli-extra by default. Settings made for it break the new default."""
+
+    @pytest.fixture(autouse=True)
+    def daisy_ui_without_a_source(self, settings: Settings):
+        settings.TAILWIND_CLI_USE_DAISY_UI = True
+        settings.TAILWIND_CLI_VERSION = "4.1.3"
+        settings.TAILWIND_CLI_DAISY_UI_VERSION = "5.8.2"
+
+    LEFTOVERS = [
+        ("TAILWIND_CLI_SRC_REPO", "dobicinaitis/tailwind-cli-extra"),
+        ("TAILWIND_CLI_ASSET_NAME", "tailwindcss-extra"),
+        ("TAILWIND_CLI_VERSION", "2.10.35"),
+    ]
+
+    @pytest.mark.parametrize("name,value", LEFTOVERS)
+    def test_the_configuration_is_rejected(self, settings: Settings, name: str, value: str):
+        setattr(settings, name, value)
+
+        with pytest.raises(ConfigurationError) as excinfo:
+            get_config()
+
+        message = str(excinfo.value)
+        assert f"{name} = {value!r}" in message
+        assert 'TAILWIND_CLI_DAISY_UI_SOURCE = "extra"' in message
+        assert "3.x" not in message
+
+    @pytest.mark.parametrize("name,value", LEFTOVERS)
+    def test_an_explicit_extra_source_keeps_the_setup(self, settings: Settings, name: str, value: str):
+        setattr(settings, name, value)
+        settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
+
+        assert get_config().daisy_ui_source == "extra"
+
+    @pytest.mark.parametrize("version", ["4.3.5", "1.2.0"])
+    @pytest.mark.parametrize("asset_name", ["tailwindcss", "tailwindcss-extra", "my-tailwind"])
+    def test_an_own_build_passes(self, settings: Settings, version: str, asset_name: str):
+        """An own repository is a deliberate choice, with its own asset names and version numbers."""
+        settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
+        settings.TAILWIND_CLI_ASSET_NAME = asset_name
+        settings.TAILWIND_CLI_VERSION = version
+
+        c = get_config()
+
+        assert c.daisy_ui_source == "plugin"
+        assert f"github.com/someone/my-tailwind/releases/download/v{version}/{asset_name}-" in c.download_url
+
+    @pytest.mark.parametrize(
+        "name,value", [("TAILWIND_CLI_VERSION", "1.2.0"), ("TAILWIND_CLI_ASSET_NAME", "tailwindcss-extra")]
+    )
+    @pytest.mark.parametrize("system_binary", [True, False])
+    def test_download_settings_do_not_matter_for_an_own_binary(
+        self, settings: Settings, tmp_path: Path, mocker: MockerFixture, name: str, value: str, system_binary: bool
+    ):
+        binary = install_fake_cli(tmp_path / "my-tailwindcss")
+        if system_binary:
+            settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
+            settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = binary.name
+            mocker.patch("shutil.which", return_value=str(binary))
+        else:
+            settings.TAILWIND_CLI_PATH = str(binary)
+        setattr(settings, name, value)
+
+        assert get_config().cli_path.resolve() == binary.resolve()
+
+    @pytest.mark.parametrize(
+        "value", ["tailwindcss-extra", "tailwindcss-extra.exe", "/usr/local/bin/tailwindcss-extra"]
+    )
+    def test_a_cli_extra_system_binary_is_rejected(self, settings: Settings, mocker: MockerFixture, value: str):
+        settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
+        settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = value
+        mocker.patch("shutil.which", return_value="/usr/local/bin/tailwindcss-extra")
+
+        with pytest.raises(ConfigurationError, match="TAILWIND_CLI_SYSTEM_BINARY_NAME = "):
+            get_config()
+
+    def test_a_system_binary_name_without_system_binary_mode_passes(self, settings: Settings):
+        """The name has no effect, so it does not stop a build."""
+        settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = "tailwindcss-extra"
+
+        assert get_config().daisy_ui_source == "plugin"
+
+    def test_a_cli_extra_binary_is_rejected(self, settings: Settings, tmp_path: Path):
+        """The binary runs with the plugin as well, so nothing else would report it."""
+        settings.TAILWIND_CLI_PATH = str(install_fake_cli(tmp_path / "tailwindcss-extra-macos-arm64"))
+
+        with pytest.raises(ConfigurationError, match="TAILWIND_CLI_PATH = .*tailwindcss-extra-macos-arm64"):
+            get_config()
+
+    def test_a_directory_named_after_cli_extra_passes(self, settings: Settings, tmp_path: Path):
+        """The library downloads the official CLI into it."""
+        settings.TAILWIND_CLI_PATH = str(tmp_path / "tailwindcss-extra")
+        (tmp_path / "tailwindcss-extra").mkdir()
+
+        assert get_config().cli_path.name.startswith("tailwindcss-")
+
+    @pytest.mark.parametrize(
+        "name,value",
+        [
+            ("TAILWIND_CLI_SRC_REPO", "tailwindlabs/tailwindcss"),
+            ("TAILWIND_CLI_ASSET_NAME", "tailwindcss"),
+            ("TAILWIND_CLI_VERSION", "4.3.5"),
+        ],
+    )
+    def test_settings_that_fit_the_official_cli_pass(self, settings: Settings, name: str, value: str):
+        setattr(settings, name, value)
+
+        assert get_config().daisy_ui_source == "plugin"
+
+    def test_a_malformed_version_keeps_its_own_message(self, settings: Settings):
+        settings.TAILWIND_CLI_VERSION = "2.x"
+
+        with pytest.raises(ConfigurationError, match="not a valid version"):
+            get_config()
+
+    def test_a_missing_system_binary_names_the_changed_default(self, settings: Settings, mocker: MockerFixture):
+        """Only tailwindcss-extra is installed, which was the default name up to 4.11."""
+        settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
+        mocker.patch("shutil.which", return_value=None)
+
+        with pytest.raises(ConfigurationError, match='TAILWIND_CLI_DAISY_UI_SOURCE = "extra"'):
+            get_config()
+
+    def test_a_missing_system_binary_without_daisy_ui_has_no_such_hint(self, settings: Settings, mocker: MockerFixture):
+        settings.TAILWIND_CLI_USE_DAISY_UI = False
+        settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
+        mocker.patch("shutil.which", return_value=None)
+
+        with pytest.raises(ConfigurationError) as excinfo:
+            get_config()
+
+        assert "TAILWIND_CLI_DAISY_UI_SOURCE" not in str(excinfo.value)
 
 
 def test_daisy_ui_source_rejects_an_unknown_value(settings: Settings):
@@ -958,6 +1099,7 @@ class TestReleaseLookupCache:
 
 def test_extra_source_rejects_the_official_repository(settings: Settings):
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
     settings.TAILWIND_CLI_SRC_REPO = "tailwindlabs/tailwindcss"
 
     with pytest.raises(ValueError, match='TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"'):
@@ -966,6 +1108,7 @@ def test_extra_source_rejects_the_official_repository(settings: Settings):
 
 def test_extra_source_with_a_system_binary_ignores_the_repository(settings: Settings, mocker: MockerFixture):
     settings.TAILWIND_CLI_USE_DAISY_UI = True
+    settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
     settings.TAILWIND_CLI_SRC_REPO = "tailwindlabs/tailwindcss"
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     mocker.patch("shutil.which", return_value="/opt/homebrew/bin/tailwindcss-extra")

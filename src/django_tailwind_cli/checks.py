@@ -21,18 +21,21 @@ from django.conf import settings
 
 from django_tailwind_cli.config import (
     ConfigurationError,
+    cli_extra_leftover,
     daisy_ui_directives,
     daisy_ui_plugin_reference,
-    downloads_cli_extra,
     find_own_src_css,
     find_src_css_in_static_dirs,
     get_server_command,
+    runs_cli_extra,
+    uses_own_build,
 )
 
 SRC_CSS_IN_STATIC_DIR = "django_tailwind_cli.W001"
 CLI_EXTRA_DEPRECATED = "django_tailwind_cli.W002"
 BARE_DAISY_UI_PLUGIN = "django_tailwind_cli.W003"
 RUNSERVER_DEFAULT_CHANGED = "django_tailwind_cli.W004"
+DAISY_UI_SOURCE_NOT_SET = "django_tailwind_cli.W005"
 
 _BARE_DAISY_UI_PLUGIN = re.compile(r"""@plugin\s+(["'])daisyui(?:/theme)?\1""")
 
@@ -70,9 +73,12 @@ def check_src_css_outside_static_dirs(app_configs: Any, **kwargs: Any) -> list[D
 
 @register()
 def check_cli_extra_deprecation(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
-    """Report a configuration that downloads tailwind-cli-extra."""
+    """Report a configuration that runs tailwind-cli-extra."""
+    if cli_extra_leftover():
+        # check_daisy_ui_source_is_set reports this setup.
+        return []
     try:
-        extra = downloads_cli_extra()
+        extra = runs_cli_extra()
     except ConfigurationError:
         # The commands report an invalid TAILWIND_CLI_DAISY_UI_SOURCE themselves.
         return []
@@ -83,13 +89,29 @@ def check_cli_extra_deprecation(app_configs: Any, **kwargs: Any) -> list[DjangoW
         DjangoWarning(
             "Loading daisyUI through tailwind-cli-extra is deprecated and will be removed.",
             hint=(
-                'Set TAILWIND_CLI_DAISY_UI_SOURCE = "plugin" to use the official Tailwind CLI with '
-                "daisyUI's plugin bundle. A source CSS of your own must then load the plugin by its path, "
+                "Remove TAILWIND_CLI_DAISY_UI_SOURCE and the settings made for tailwind-cli-extra to use the "
+                "official Tailwind CLI with daisyUI's plugin bundle. "
+                "A source CSS of your own must then load the plugin by its path, "
                 "which 'manage.py tailwind config' prints."
             ),
             id=CLI_EXTRA_DEPRECATED,
         )
     ]
+
+
+@register()
+def check_daisy_ui_source_is_set(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
+    """Report settings made for tailwind-cli-extra in a project that relied on it as the default source.
+
+    The tailwind commands stop with a ConfigurationError in this setup. This is a warning, because an
+    error would also stop every other management command that runs the checks.
+    """
+    leftover = cli_extra_leftover()
+    if leftover is None:
+        return []
+
+    message, hint = leftover
+    return [DjangoWarning(f"{message} The tailwind commands stop.", hint=hint, id=DAISY_UI_SOURCE_NOT_SET)]
 
 
 @register()
@@ -117,14 +139,14 @@ def check_runserver_default_changed(app_configs: Any, **kwargs: Any) -> list[Dja
 def check_daisy_ui_plugin_reference(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
     """Report an own source CSS that loads daisyUI by name while daisyUI is loaded as a plugin.
 
-    Only tailwind-cli-extra resolves ``@plugin "daisyui"``. The official CLI fails with
-    "Can't resolve 'daisyui'", which does not name the setting that caused it.
+    The official CLI fails with "Can't resolve 'daisyui'", which does not name the setting that caused it.
     The managed source CSS is skipped: the next build rewrites it.
     """
-    if not getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False):
+    if not getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False) or cli_extra_leftover():
         return []
     try:
-        if downloads_cli_extra():
+        if runs_cli_extra() or uses_own_build():
+            # tailwind-cli-extra resolves the name, and an own build can do so as well.
             return []
         own_src_css = find_own_src_css()
     except ConfigurationError:
