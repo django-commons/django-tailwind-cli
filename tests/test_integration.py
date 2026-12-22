@@ -680,7 +680,7 @@ def test_processes_after_sigkill(
 @pytest.mark.parametrize(
     "option,expected",
     [
-        ([], b"Starting development server at"),
+        ([], b"development server at http"),
         (["--server-command", "runserver_plus"], b"Running on"),
     ],
     ids=["default", "runserver_plus"],
@@ -697,7 +697,8 @@ def test_the_server_with_django_extensions_installed(tmp_path: Path, option: lis
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
-    banners = (b"Starting development server at", b"Running on")
+    # Django 6.1 prints "Starting WSGI development server at".
+    banners = (b"development server at http", b"Running on")
     output = b""
     try:
         assert process.stdout is not None
