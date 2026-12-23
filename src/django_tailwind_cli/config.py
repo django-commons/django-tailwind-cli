@@ -368,12 +368,29 @@ def _parse_configured_version(version_str: str, setting: str = "TAILWIND_CLI_VER
     semver raises a bare ValueError, which would reach the user as an unexpected error with a
     traceback rather than as the setting they need to correct.
     """
+    allowed = "'latest' or a full version like '4.1.3'"
+    if setting == "TAILWIND_CLI_VERSION":
+        allowed = "'latest', a release line like '4' or '4.1', or a full version like '4.1.3'"
     try:
         return Version.parse(version_str)
-    except ValueError as e:
-        raise ConfigurationError(
-            f"{setting} is not a valid version: {version_str!r}. Use 'latest' or a full version like '4.1.3'."
-        ) from e
+    except (TypeError, ValueError) as e:
+        raise ConfigurationError(f"{setting} is not a valid version: {version_str!r}. Use {allowed}.") from e
+
+
+_RELEASE_LINE_PATTERN = re.compile(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?")
+
+
+def _parse_release_line(version_str: str) -> Version | None:
+    """Return the first release of a line such as '4' or '4.1', or None for any other value."""
+    # The setting is user input. An unquoted 4.1 is a float.
+    if isinstance(version_str, str) and _RELEASE_LINE_PATTERN.fullmatch(version_str):
+        return Version.parse(version_str, optional_minor_and_patch=True)
+    return None
+
+
+def _is_in_release_line(version: Version, line: str) -> bool:
+    """Return True for a final release of the line: 4.1.3 is in '4' and '4.1', 4.10.0 only in '4'."""
+    return version.prerelease is None and str(version).startswith(f"{line}.")
 
 
 @functools.cache
@@ -411,6 +428,83 @@ def _latest_version(repo_url: str, fallback: str) -> tuple[str, Version]:
     if version_str is None:
         return fallback, Version.parse(fallback)
     return version_str, Version.parse(version_str)
+
+
+def _release_line_cache_key(repo_url: str, line: str) -> str:
+    """Return the cache key of a line. The plain repository name is the key of its latest release."""
+    return f"{repo_url}@{line}"
+
+
+def _find_in_tags(repo_url: str, line: str, timeout: int) -> Version | None:
+    """Return the newest release of a line from the repository's git tags, or None if it has none.
+
+    This is the first request of ``git ls-remote``. The GitHub API would name the releases themselves, but it
+    allows only 60 anonymous requests per hour and IP address, which shared CI runners use up.
+    """
+    url = f"https://github.com/{repo_url}.git/info/refs?service=git-upload-pack"
+    refs = http.get_content_sync(url, timeout=timeout).decode(errors="replace")
+    if not refs.startswith("001e# service=git-upload-pack\n"):
+        raise ValueError(f"{url} did not answer with a list of git refs")
+
+    # The download URL needs the leading "v". An annotated tag is listed again as "v4.1.3^{}", no valid version.
+    tags = re.findall(r" refs/tags/v(\S+)\n", refs)
+    versions = [Version.parse(tag) for tag in tags if Version.is_valid(tag)]
+    return max((version for version in versions if _is_in_release_line(version, line)), default=None)
+
+
+@functools.cache
+def _fetch_newest_in_line(repo_url: str, line: str, timeout: int) -> str | None:
+    """Ask GitHub for the newest release of a line, once per process. Return None if the lookup fails.
+
+    The latest release usually belongs to the line, and one small redirect names it. Only an older line
+    needs the list of tags.
+
+    Raises ConfigurationError if the repository has no release of the line.
+    """
+    version_str = _fetch_latest_version(repo_url, timeout)
+    if version_str is None:
+        return None
+
+    if not _is_in_release_line(Version.parse(version_str), line):
+        try:
+            newest = _find_in_tags(repo_url, line, timeout)
+        except (http.RequestError, ValueError):
+            return None
+        if newest is None:
+            raise ConfigurationError(
+                f"TAILWIND_CLI_VERSION = {line!r} matches no release of {repo_url}. "
+                f"See https://github.com/{repo_url}/releases for the available versions."
+            )
+        version_str = str(newest)
+
+    _save_cached_version(_release_line_cache_key(repo_url, line), version_str)
+    return version_str
+
+
+def _newest_in_line(repo_url: str, line: str, first_release: Version) -> tuple[str, Version]:
+    """Return the newest release of a line from the cache or GitHub.
+
+    As with 'latest', a failed lookup does not stop the build. The fallback is FALLBACK_VERSION if it is in
+    the line, else the line's first release. A warning names it, because it can be much older than the newest.
+    """
+    cached = _load_cached_version(_release_line_cache_key(repo_url, line))
+    if cached:
+        return cached.version_str, cached.version
+
+    version_str = _fetch_newest_in_line(repo_url, line, getattr(settings, "TAILWIND_CLI_REQUEST_TIMEOUT", 10))
+    if version_str is not None:
+        return version_str, Version.parse(version_str)
+
+    fallback = Version.parse(FALLBACK_VERSION)
+    if not _is_in_release_line(fallback, line):
+        fallback = first_release
+    warnings.warn(
+        f"Could not look up the newest {line}.x release of {repo_url}. Using {fallback} instead. "
+        "Set TAILWIND_CLI_VERSION to a full version to build without the lookup.",
+        UserWarning,
+        stacklevel=2,
+    )
+    return str(fallback), fallback
 
 
 def _get_daisy_ui_source() -> str:
@@ -482,8 +576,9 @@ def _cli_extra_leftover_setting() -> str | None:
         return None
     if getattr(settings, "TAILWIND_CLI_ASSET_NAME", None) == CLI_EXTRA_NAME:
         return "TAILWIND_CLI_ASSET_NAME"
+    version_str = getattr(settings, "TAILWIND_CLI_VERSION", "latest")
     try:
-        if Version.parse(getattr(settings, "TAILWIND_CLI_VERSION", "latest")).major < 4:
+        if (_parse_release_line(version_str) or Version.parse(version_str)).major < 4:
             return "TAILWIND_CLI_VERSION"
     except (TypeError, ValueError):
         # "latest", or a malformed version that get_version() reports.
@@ -527,8 +622,10 @@ def get_version() -> tuple[str, Version]:
     """Return the configured version string and parsed version.
 
     For 'latest', use a fresh repository cache or query GitHub, falling back to
-    FALLBACK_VERSION if the lookup fails. Invalid configured versions and an empty
-    repository raise ConfigurationError; versions below 4 are rejected unless the CLI is an own build.
+    FALLBACK_VERSION if the lookup fails. A release line such as '4' or '4.1' resolves to its newest
+    release, but stays as it is for a binary of the user. Invalid configured versions, a line without
+    a release and an empty repository raise ConfigurationError; versions below 4 are rejected unless
+    the CLI is an own build.
     """
     version_str = getattr(settings, "TAILWIND_CLI_VERSION", "latest")
     repo_url = _resolve_repository()[0]
@@ -538,11 +635,15 @@ def get_version() -> tuple[str, Version]:
     if version_str == "latest":
         return _latest_version(repo_url, FALLBACK_VERSION)
 
-    version = _parse_configured_version(version_str)
+    first_in_line = _parse_release_line(version_str)
+    version = first_in_line or _parse_configured_version(version_str)
     if version.major < 4 and repo_url == TAILWIND_REPO and not uses_own_build():
         raise ConfigurationError(
             "Tailwind CSS 3.x is not supported by this version. Use version 2.21.1 if you want to use Tailwind 3."
         )
+    # Nothing is downloaded for a binary of the user; maybe_warn_version_mismatch() compares it with the line.
+    if first_in_line and not (getattr(settings, "TAILWIND_CLI_USE_SYSTEM_BINARY", False) or _user_binary()):
+        return _newest_in_line(repo_url, version_str, first_in_line)
     return version_str, version
 
 
@@ -920,11 +1021,11 @@ def maybe_warn_version_mismatch(cli_path: Path, configured_version: str) -> None
     No warning is emitted when:
     - TAILWIND_CLI_VERSION is 'latest' (user has no explicit expectation).
     - Version detection fails (subprocess error, unparseable output).
-    - The versions match.
+    - The versions match, or the binary's version is in the configured release line.
 
     Args:
         cli_path: Path to the binary.
-        configured_version: Version string as resolved by get_version().
+        configured_version: Version string or release line as returned by get_version().
     """
     # When the user set VERSION='latest', they accepted whatever is installed.
     if getattr(settings, "TAILWIND_CLI_VERSION", "latest") == "latest":
@@ -934,7 +1035,7 @@ def maybe_warn_version_mismatch(cli_path: Path, configured_version: str) -> None
     if detected is None:
         return
 
-    if str(detected) == configured_version:
+    if str(detected) == configured_version or _is_in_release_line(detected, configured_version):
         return
 
     warnings.warn(

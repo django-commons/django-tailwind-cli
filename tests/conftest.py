@@ -78,16 +78,18 @@ def reset_binary_version_cache() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def reset_release_lookup_cache() -> Iterator[None]:
-    """Keep the per-process latest-release lookup from leaking between tests.
+    """Keep the per-process release lookups from leaking between tests.
 
-    ``_fetch_latest_version`` is a process-global ``functools.cache``. A test that patches the lookup
-    would otherwise read the answer an earlier test's patch gave.
+    ``_fetch_latest_version`` and ``_fetch_newest_in_line`` are process-global ``functools.cache``s.
+    A test that patches a lookup would otherwise read the answer an earlier test's patch gave.
     """
-    from django_tailwind_cli.config import _fetch_latest_version
+    from django_tailwind_cli.config import _fetch_latest_version, _fetch_newest_in_line
 
     _fetch_latest_version.cache_clear()
+    _fetch_newest_in_line.cache_clear()
     yield
     _fetch_latest_version.cache_clear()
+    _fetch_newest_in_line.cache_clear()
 
 
 @pytest.fixture(autouse=True)

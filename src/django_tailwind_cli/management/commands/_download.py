@@ -73,7 +73,14 @@ def _download_cli_with_progress(url: str, filepath: Path) -> None:
         click.secho("Download completed!", fg="green")
 
     except http.RequestError as e:
-        raise CommandError(f"Failed to download Tailwind CSS CLI: {e}") from e
+        message = f"Failed to download Tailwind CSS CLI: {e}"
+        if str(e).startswith("HTTP 404"):
+            # A release line can resolve to a tag whose release is still being built.
+            message += (
+                ". This version has no file for your platform, or its release is not published yet. "
+                "Try again later, or set TAILWIND_CLI_VERSION to another version."
+            )
+        raise CommandError(message) from e
 
 
 def _is_cli_usable(cli_path: Path) -> bool:

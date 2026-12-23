@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### ✨ New Features
+- **`TAILWIND_CLI_VERSION` accepts a release line.** `"4"` selects the newest 4.x.x release and `"4.1"` the newest 4.1.x release. A project gets new releases without moving to Tailwind CSS 5 on its own. `latest` and full versions work as before.
+
 ## 4.12.0 (2026-12-22)
 
 ### 💥 Breaking Changes

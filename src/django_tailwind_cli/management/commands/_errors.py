@@ -91,7 +91,9 @@ def suggest_command_error_solutions(error_msg: str) -> None:
     elif "version" in error_msg_lower:
         click.secho("\n💡 Solution:", fg="yellow", err=True)
         click.secho("   Check your TAILWIND_CLI_VERSION setting:", fg="blue", err=True)
-        click.secho("   TAILWIND_CLI_VERSION = 'latest'  # or specific version like '4.1.3'", fg="green", err=True)
+        click.secho(
+            "   TAILWIND_CLI_VERSION = 'latest'  # or a line like '4' or a version like '4.1.3'", fg="green", err=True
+        )
 
 
 def suggest_file_error_solutions(error_msg: str) -> None:

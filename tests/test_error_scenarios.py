@@ -209,6 +209,20 @@ class TestNetworkErrorScenarios:
         assert cli_path.stat().st_mode == before_mode
         assert "Download completed!" not in capsys.readouterr().out
 
+    def test_a_missing_download_explains_itself(
+        self,
+        tmp_project: Path,  # noqa: ARG002  (requested for its side effect)
+        settings: LazySettings,
+    ):
+        """GitHub gets the tag of a release some minutes before its files."""
+        del settings.TAILWIND_CLI_PATH
+        with patch(
+            "django_tailwind_cli.utils.http.download_with_progress",
+            side_effect=http.HTTPError("HTTP 404: Not Found"),
+        ):
+            with pytest.raises(CommandError, match="HTTP 404: Not Found. .*not published yet.*TAILWIND_CLI_VERSION"):
+                call_command("tailwind", "download_cli")
+
     def test_version_cache_corruption_handling(self, settings: LazySettings, tmp_path: Path, version_cache_path: Path):
         """Test handling of corrupted version cache."""
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
@@ -902,7 +916,7 @@ class TestConfigurationErrorsAreUserErrors:
         """semver raises a bare ValueError; unwrapped it reads as a bug in the package."""
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
-        settings.TAILWIND_CLI_VERSION = "4.1"
+        settings.TAILWIND_CLI_VERSION = "4.x"
 
         with pytest.raises(CommandError):
             call_command("tailwind", "build")
