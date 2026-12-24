@@ -84,6 +84,14 @@ class TestFetchRedirectLocation:
             with pytest.raises(http.RequestError, match="Unexpected error"):
                 http.fetch_redirect_location("https://example.com")
 
+    @pytest.mark.parametrize("code,reason", [(429, "Too Many Requests"), (503, "Service Unavailable")])
+    def test_only_a_404_means_that_the_page_is_missing(self, code: int, reason: str):
+        """A caller must be able to tell a missing file from a server that does not answer the question."""
+        with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
+            mock_build_opener.return_value.open.side_effect = urllib_error(code, reason)
+            with pytest.raises(http.HTTPError, match=f"HTTP {code}: {reason}"):
+                http.fetch_redirect_location("https://example.com")
+
 
 class TestDownloadWithProgress:
     """Test the download_with_progress function error handling."""

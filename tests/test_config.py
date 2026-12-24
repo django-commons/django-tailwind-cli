@@ -1114,16 +1114,26 @@ class TestReleaseLine:
 
     @pytest.fixture
     def github(self, mocker: MockerFixture) -> AnswerGitHub:
-        """Answer the redirect to the latest release and the list of git refs. Returns the two patched lookups."""
+        """Answer the redirects of releases and the list of git refs. Returns the two patched lookups.
 
-        def answer(latest: str, *tags: str) -> tuple[MagicMock, MagicMock]:
+        A tag in ``unpublished`` has no files yet, so its download URL is a 404.
+        """
+
+        def answer(latest: str, *tags: str, unpublished: tuple[str, ...] = ()) -> tuple[MagicMock, MagicMock]:
+            redirect = answer_release_lookup(tailwind=latest, daisy_ui="5.8.2")
+
+            def fetch(url: str, timeout: int = 10) -> tuple[bool, str | None]:
+                if any(f"/releases/download/{tag}/" in url for tag in unpublished):
+                    return False, None
+                return redirect(url, timeout)
+
             refs = ["HEAD\0symref=HEAD:refs/heads/main", "refs/heads/v4.99.0", "refs/pull/1/head"]
             refs += [f"refs/tags/{tag}" for tag in tags]
             lines = "".join(f"003d{'0' * 40} {ref}\n" for ref in refs)
             return (
                 mocker.patch(
                     "django_tailwind_cli.utils.http.fetch_redirect_location",
-                    side_effect=answer_release_lookup(tailwind=latest, daisy_ui="5.8.2"),
+                    side_effect=fetch,
                 ),
                 mocker.patch(
                     "django_tailwind_cli.utils.http.get_content_sync",
@@ -1133,28 +1143,82 @@ class TestReleaseLine:
 
         return answer
 
-    @pytest.mark.parametrize("line", ["4", "4.3"])
-    def test_the_latest_release_needs_no_tags(self, settings: Settings, github: AnswerGitHub, line: str):
-        settings.TAILWIND_CLI_VERSION = line
-        _, tags = github("4.3.5")
+    def test_a_backport_marked_as_latest_is_not_the_newest_release(self, settings: Settings, github: AnswerGitHub):
+        """GitHub lets the maintainers mark any release as the latest one."""
+        settings.TAILWIND_CLI_VERSION = "4"
+        github("4.1.20", "v4.1.20", "v4.3.5")
 
         version_str, version = get_version()
 
         assert version_str == str(version) == "4.3.5"
-        tags.assert_not_called()
+
+    def test_a_latest_release_without_a_version_does_not_matter(
+        self, settings: Settings, github: AnswerGitHub, recwarn: pytest.WarningsRecorder
+    ):
+        """The Tailwind repository also has tags for single packages."""
+        settings.TAILWIND_CLI_VERSION = "4"
+        github("@tailwindcss/vite@5.0.0", "v4.3.5")
+
+        assert get_version()[0] == "4.3.5"
+        assert recwarn.list == []
 
     @pytest.mark.parametrize("line,expected", [("4", "4.3.10"), ("4.3", "4.3.10"), ("4.1", "4.1.19")])
-    def test_an_older_line_comes_from_the_tags(
-        self, settings: Settings, github: AnswerGitHub, line: str, expected: str
-    ):
+    def test_a_line_comes_from_the_tags(self, settings: Settings, github: AnswerGitHub, line: str, expected: str):
         settings.TAILWIND_CLI_VERSION = line
         settings.TAILWIND_CLI_REQUEST_TIMEOUT = 3
-        _, tags = github("5.0.1", "v4.1.18", "v4.1.19", "v4.3.10", "v4.3.9", "v5.0.0", "v5.0.1")
+        redirect, tags = github("5.0.1", "v4.1.18", "v4.1.19", "v4.3.10", "v4.3.9", "v5.0.0", "v5.0.1")
 
         assert get_version()[0] == expected
         tags.assert_called_once_with(
             "https://github.com/tailwindlabs/tailwindcss.git/info/refs?service=git-upload-pack", timeout=3
         )
+        assert not any("/releases/latest" in call.args[0] for call in redirect.call_args_list)
+
+    def test_a_tag_without_files_is_skipped(self, settings: Settings, github: AnswerGitHub):
+        """GitHub gets the tag of a release before its files."""
+        settings.TAILWIND_CLI_VERSION = "4"
+        github("4.3.5", "v4.3.4", "v4.3.5", "v4.3.6", unpublished=("v4.3.6",))
+
+        assert get_version()[0] == "4.3.5"
+
+    def test_the_file_of_this_platform_is_checked(self, settings: Settings, github: AnswerGitHub):
+        settings.TAILWIND_CLI_VERSION = "4"
+        settings.TAILWIND_CLI_REQUEST_TIMEOUT = 3
+        redirect, _ = github("4.3.5", "v4.3.4", "v4.3.5")
+
+        download_url = get_config().download_url
+
+        assert "/v4.3.5/" in download_url
+        redirect.assert_called_once_with(download_url, timeout=3)
+
+    def test_the_newest_version_stays_if_no_version_has_files(self, settings: Settings, github: AnswerGitHub):
+        """The download then fails for the version the user expects. The number of requests is limited."""
+        settings.TAILWIND_CLI_VERSION = "4"
+        tags = ("v4.3.1", "v4.3.2", "v4.3.3", "v4.3.4", "v4.3.5")
+        redirect, _ = github("4.3.5", *tags, unpublished=tags)
+
+        assert get_version()[0] == "4.3.5"
+        assert redirect.call_count == 3
+
+    def test_a_failed_check_of_the_files_is_a_failed_lookup(self, settings: Settings, github: AnswerGitHub):
+        settings.TAILWIND_CLI_VERSION = "4"
+        redirect, _ = github("4.3.5", "v4.3.5")
+        redirect.side_effect = http.RequestError("no network")
+
+        with pytest.warns(UserWarning, match="Could not look up"):
+            assert get_version()[0] == "4.1.3"
+
+    def test_each_asset_has_its_own_cache_record(self, settings: Settings, github: AnswerGitHub):
+        """The newest release can have a file for one asset and none for the other."""
+        settings.TAILWIND_CLI_VERSION = "4"
+        settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
+        redirect, _ = github("4.3.5", "v4.3.4", "v4.3.5")
+        redirect.side_effect = lambda url, timeout: (not ("/v4.3.5/" in url and "/second-" in url), None)  # noqa: ARG005
+
+        settings.TAILWIND_CLI_ASSET_NAME = "first"
+        assert get_version()[0] == "4.3.5"
+        settings.TAILWIND_CLI_ASSET_NAME = "second"
+        assert get_version()[0] == "4.3.4"
 
     def test_a_line_does_not_match_a_longer_number(self, settings: Settings, github: AnswerGitHub):
         settings.TAILWIND_CLI_VERSION = "4.1"
@@ -1179,28 +1243,23 @@ class TestReleaseLine:
             get_version()
 
     @pytest.mark.parametrize("line,expected", [("4", "4.1.3"), ("4.1", "4.1.3"), ("4.2", "4.2.0")])
-    @pytest.mark.parametrize("failing", ["fetch_redirect_location", "get_content_sync"])
     def test_a_failed_lookup_warns_and_stays_in_the_line(
         self,
         settings: Settings,
         github: AnswerGitHub,
-        mocker: MockerFixture,
-        failing: str,
         line: str,
         expected: str,
     ):
         settings.TAILWIND_CLI_VERSION = line
-        github("5.0.0")
-        lookup = mocker.patch(
-            f"django_tailwind_cli.utils.http.{failing}", side_effect=http.HTTPError("HTTP 503: Service Unavailable")
-        )
+        _, tags = github("5.0.0")
+        tags.side_effect = http.HTTPError("HTTP 503: Service Unavailable")
 
         with pytest.warns(UserWarning, match=rf"newest {line}\.x release of tailwindlabs/tailwindcss.* {expected} "):
             assert get_version()[0] == expected
         with pytest.warns(UserWarning):
             get_version()
 
-        lookup.assert_called_once()
+        tags.assert_called_once()
 
     def test_another_answer_than_git_refs_is_a_failed_lookup(
         self, settings: Settings, github: AnswerGitHub, mocker: MockerFixture
@@ -1227,7 +1286,7 @@ class TestReleaseLine:
         with pytest.warns(UserWarning):
             get_version()
 
-        assert "4.1.3" not in version_cache_path.read_text()
+        assert not version_cache_path.exists()
 
     @pytest.mark.parametrize("order", [["latest", "4", "4.1"], ["4.1", "4", "latest"]])
     def test_latest_and_each_line_have_their_own_cache_record(
@@ -1255,11 +1314,11 @@ class TestReleaseLine:
     @pytest.mark.parametrize("line", ["3", "3.4"])
     def test_a_line_below_4_is_rejected_without_a_lookup(self, settings: Settings, github: AnswerGitHub, line: str):
         settings.TAILWIND_CLI_VERSION = line
-        redirect, _ = github("4.3.5")
+        _, tags = github("4.3.5")
 
         with pytest.raises(ConfigurationError, match="Tailwind CSS 3.x is not supported"):
             get_version()
-        redirect.assert_not_called()
+        tags.assert_not_called()
 
     def test_an_own_repository_has_its_own_lines(self, settings: Settings, github: AnswerGitHub):
         settings.TAILWIND_CLI_VERSION = "1"
@@ -1299,10 +1358,10 @@ class TestReleaseLine:
             mocker.patch("shutil.which", return_value=str(binary))
         else:
             settings.TAILWIND_CLI_PATH = str(binary)
-        redirect, _ = github("4.3.5")
+        _, tags = github("4.3.5")
 
         assert get_config().version_str == "7"
-        redirect.assert_not_called()
+        tags.assert_not_called()
 
     @pytest.mark.parametrize("value", ["", "4.", "04", "4.01", "v4", " 4", "4.x", "4-beta.1", "4.1.3.1", 4, 4.1])
     def test_other_values_are_no_release_line(self, settings: Settings, value: object):

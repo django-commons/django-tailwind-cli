@@ -430,13 +430,17 @@ def _latest_version(repo_url: str, fallback: str) -> tuple[str, Version]:
     return version_str, Version.parse(version_str)
 
 
-def _release_line_cache_key(repo_url: str, line: str) -> str:
-    """Return the cache key of a line. The plain repository name is the key of its latest release."""
-    return f"{repo_url}@{line}"
+def _release_line_cache_key(repo_url: str, asset_name: str, line: str) -> str:
+    """Return the cache key of a line. The plain repository name is the key of its latest release.
+
+    The newest version of a line depends on the published files, so the key names the file.
+    """
+    system, machine, _ = get_platform_info()
+    return f"{repo_url}/{asset_name}-{system}-{machine}@{line}"
 
 
-def _find_in_tags(repo_url: str, line: str, timeout: int) -> Version | None:
-    """Return the newest release of a line from the repository's git tags, or None if it has none.
+def _find_in_tags(repo_url: str, line: str, timeout: int) -> list[Version]:
+    """Return the versions of a line from the repository's git tags, newest first.
 
     This is the first request of ``git ls-remote``. The GitHub API would name the releases themselves, but it
     allows only 60 anonymous requests per hour and IP address, which shared CI runners use up.
@@ -449,49 +453,60 @@ def _find_in_tags(repo_url: str, line: str, timeout: int) -> Version | None:
     # The download URL needs the leading "v". An annotated tag is listed again as "v4.1.3^{}", no valid version.
     tags = re.findall(r" refs/tags/v(\S+)\n", refs)
     versions = [Version.parse(tag) for tag in tags if Version.is_valid(tag)]
-    return max((version for version in versions if _is_in_release_line(version, line)), default=None)
+    return sorted((version for version in versions if _is_in_release_line(version, line)), reverse=True)
+
+
+def _cli_download_url(repo_url: str, asset_name: str, version_str: str) -> str:
+    """Return the release download URL of the CLI binary for this platform."""
+    system, machine, extension = get_platform_info()
+    return f"https://github.com/{repo_url}/releases/download/v{version_str}/{asset_name}-{system}-{machine}{extension}"
 
 
 @functools.cache
-def _fetch_newest_in_line(repo_url: str, line: str, timeout: int) -> str | None:
+def _fetch_newest_in_line(repo_url: str, asset_name: str, line: str, timeout: int) -> str | None:
     """Ask GitHub for the newest release of a line, once per process. Return None if the lookup fails.
 
-    The latest release usually belongs to the line, and one small redirect names it. Only an older line
-    needs the list of tags.
+    The redirect to the latest release is not used. GitHub can mark a backport as the latest release.
+
+    A tag exists before the files of its release, for Tailwind up to some hours. The newest version with a
+    file for this platform is used. If none of the three newest has one, the newest version stays, and
+    the download reports the missing file.
 
     Raises ConfigurationError if the repository has no release of the line.
     """
-    version_str = _fetch_latest_version(repo_url, timeout)
-    if version_str is None:
+    try:
+        versions = [str(version) for version in _find_in_tags(repo_url, line, timeout)]
+        # GitHub redirects to an existing file and answers 404 for a missing one.
+        published = (
+            version
+            for version in versions[:3]
+            if http.fetch_redirect_location(_cli_download_url(repo_url, asset_name, version), timeout=timeout)[0]
+        )
+        version_str = next(published, versions[0] if versions else None)
+    except (http.RequestError, ValueError):
         return None
+    if version_str is None:
+        raise ConfigurationError(
+            f"TAILWIND_CLI_VERSION = {line!r} matches no release of {repo_url}. "
+            f"See https://github.com/{repo_url}/releases for the available versions."
+        )
 
-    if not _is_in_release_line(Version.parse(version_str), line):
-        try:
-            newest = _find_in_tags(repo_url, line, timeout)
-        except (http.RequestError, ValueError):
-            return None
-        if newest is None:
-            raise ConfigurationError(
-                f"TAILWIND_CLI_VERSION = {line!r} matches no release of {repo_url}. "
-                f"See https://github.com/{repo_url}/releases for the available versions."
-            )
-        version_str = str(newest)
-
-    _save_cached_version(_release_line_cache_key(repo_url, line), version_str)
+    _save_cached_version(_release_line_cache_key(repo_url, asset_name, line), version_str)
     return version_str
 
 
-def _newest_in_line(repo_url: str, line: str, first_release: Version) -> tuple[str, Version]:
+def _newest_in_line(repo_url: str, asset_name: str, line: str, first_release: Version) -> tuple[str, Version]:
     """Return the newest release of a line from the cache or GitHub.
 
     As with 'latest', a failed lookup does not stop the build. The fallback is FALLBACK_VERSION if it is in
     the line, else the line's first release. A warning names it, because it can be much older than the newest.
     """
-    cached = _load_cached_version(_release_line_cache_key(repo_url, line))
+    cached = _load_cached_version(_release_line_cache_key(repo_url, asset_name, line))
     if cached:
         return cached.version_str, cached.version
 
-    version_str = _fetch_newest_in_line(repo_url, line, getattr(settings, "TAILWIND_CLI_REQUEST_TIMEOUT", 10))
+    timeout = getattr(settings, "TAILWIND_CLI_REQUEST_TIMEOUT", 10)
+    version_str = _fetch_newest_in_line(repo_url, asset_name, line, timeout)
     if version_str is not None:
         return version_str, Version.parse(version_str)
 
@@ -628,7 +643,7 @@ def get_version() -> tuple[str, Version]:
     the CLI is an own build.
     """
     version_str = getattr(settings, "TAILWIND_CLI_VERSION", "latest")
-    repo_url = _resolve_repository()[0]
+    repo_url, asset_name = _resolve_repository()
     if not repo_url:
         raise ConfigurationError("TAILWIND_CLI_SRC_REPO must not be None.")
 
@@ -643,7 +658,7 @@ def get_version() -> tuple[str, Version]:
         )
     # Nothing is downloaded for a binary of the user; maybe_warn_version_mismatch() compares it with the line.
     if first_in_line and not (getattr(settings, "TAILWIND_CLI_USE_SYSTEM_BINARY", False) or _user_binary()):
-        return _newest_in_line(repo_url, version_str, first_in_line)
+        return _newest_in_line(repo_url, asset_name, version_str, first_in_line)
     return version_str, version
 
 
@@ -907,10 +922,7 @@ def get_config() -> Config:
 
     css_entries, overwrite_default_config = _resolve_css_paths()
 
-    download_url = (
-        f"https://github.com/{repo_url}/releases/download/v{version_str}/"
-        f"{asset_name}-{platform_info.system}-{platform_info.machine}{platform_info.extension}"
-    )
+    download_url = _cli_download_url(repo_url, asset_name, version_str)
 
     daisy_ui_version_str = ""
     daisy_ui_plugin_dir = None
