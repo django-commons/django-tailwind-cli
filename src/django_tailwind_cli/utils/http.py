@@ -65,10 +65,10 @@ def fetch_redirect_location(url: str, timeout: int = 10) -> tuple[bool, str | No
         timeout: Request timeout in seconds
 
     Returns:
-        Tuple of (success, location_header)
+        Tuple of (success, location_header). A 404 is (False, None).
 
     Raises:
-        RequestError: On network or HTTP errors
+        RequestError: On network errors and any other HTTP error status
     """
     try:
         # Create opener with no redirect handler to capture redirect responses
@@ -97,7 +97,9 @@ def fetch_redirect_location(url: str, timeout: int = 10) -> tuple[bool, str | No
         # Redirect responses that urllib treats as errors.
         if e.code in (301, 302, 303, 307, 308):
             return True, e.headers.get("Location")
-        return False, None
+        if e.code == 404:
+            return False, None
+        raise HTTPError(f"HTTP {e.code}: {e.reason}") from e
     except URLError as e:
         if isinstance(e.reason, socket.timeout):
             raise RequestTimeoutError(f"Request timeout: {e}") from e

@@ -32,7 +32,8 @@ The value must be a string.
 Prereleases are never selected.
 A line without a release, such as `"4.99"`, stops the command with an error.
 
-If the latest release of Tailwind CSS is outside the line, the library picks the newest version from the git tags of the repository.
+The library picks the newest version of the line from the git tags of the repository.
+A version whose release files are not published yet is skipped.
 As with `latest`, the answer is cached for an hour.
 If the lookup fails, the command prints a warning and uses the fallback version.
 If the fallback version is outside the line, it uses the first release of the line, for example 4.2.0 for `"4.2"`.
