@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 4.13.0 (2026-12-24)
 
 ### ✨ New Features
-- **`TAILWIND_CLI_VERSION` accepts a release line.** `"4"` selects the newest 4.x.x release and `"4.1"` the newest 4.1.x release. A project gets new releases without moving to Tailwind CSS 5 on its own. `latest` and full versions work as before.
+- **`TAILWIND_CLI_VERSION` accepts a release line.** `"4"` selects the newest 4.x.x release and `"4.1"` the newest 4.1.x release. A project gets new releases without moving to Tailwind CSS 5 on its own. `latest` and full versions work as before. ([#268](https://github.com/django-commons/django-tailwind-cli/pull/268) by [@v-2841](https://github.com/v-2841))
 
 ## 4.12.0 (2026-12-22)
 
