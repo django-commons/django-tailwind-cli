@@ -20,6 +20,23 @@ For example:
 TAILWIND_CLI_VERSION = "4.1.0"
 ```
 
+To get new releases without an unexpected major or minor update, set a release line:
+```python
+TAILWIND_CLI_VERSION = "4"  # the newest 4.x.x release, never 5
+```
+```python
+TAILWIND_CLI_VERSION = "4.1"  # the newest 4.1.x release
+```
+
+The value must be a string.
+Prereleases are never selected.
+A line without a release, such as `"4.99"`, stops the command with an error.
+
+If the latest release of Tailwind CSS is outside the line, the library picks the newest version from the git tags of the repository.
+As with `latest`, the answer is cached for an hour.
+If the lookup fails, the command prints a warning and uses the fallback version.
+If the fallback version is outside the line, it uses the first release of the line, for example 4.2.0 for `"4.2"`.
+
 ### TAILWIND_CLI_PATH
 
 **Default**: `.django_tailwind_cli`
@@ -94,7 +111,7 @@ When enabled:
 - `python manage.py tailwind remove_cli` refuses to delete the binary (since the library did not install it).
 - With `TAILWIND_CLI_USE_DAISY_UI = True`, `build` and `watch` do not download the daisyUI bundles either.
   Run `python manage.py tailwind download_cli` once to fetch them.
-- If `TAILWIND_CLI_VERSION` is pinned to a specific version and the system binary reports a different version, a warning is emitted so you can reconcile the discrepancy. No warning is issued when `TAILWIND_CLI_VERSION = "latest"`. The check runs on `build`, `watch`, `runserver` and `setup` — reading the version means running the binary, which has no business happening while a template renders.
+- If `TAILWIND_CLI_VERSION` is pinned to a specific version and the system binary reports a different version, a warning is emitted so you can reconcile the discrepancy. A release line such as `"4.1"` accepts every 4.1.x binary. No warning is issued when `TAILWIND_CLI_VERSION = "latest"`. The check runs on `build`, `watch`, `runserver` and `setup` — reading the version means running the binary, which has no business happening while a template renders.
 
 ```python
 # settings.py

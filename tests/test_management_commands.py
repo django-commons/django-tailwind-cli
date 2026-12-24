@@ -1026,6 +1026,28 @@ class TestSystemBinaryVersionMismatch:
         detect.assert_called_once()
         assert [w for w in recwarn.list if "reports version" in str(w.message)] == []
 
+    @pytest.mark.parametrize("line", ["4", "4.1"])
+    def test_any_version_of_a_release_line_is_quiet(
+        self, settings: LazySettings, mocker: MockerFixture, recwarn: pytest.WarningsRecorder, line: str
+    ):
+        settings.TAILWIND_CLI_VERSION = line
+        detect = self._detect(mocker, "4.1.10")
+
+        call_command("tailwind", "build")
+
+        detect.assert_called_once()
+        assert [w for w in recwarn.list if "reports version" in str(w.message)] == []
+
+    @pytest.mark.parametrize("line,installed", [("4", "5.0.0"), ("4.1", "4.10.0")])
+    def test_a_version_outside_the_release_line_warns(
+        self, settings: LazySettings, mocker: MockerFixture, line: str, installed: str
+    ):
+        settings.TAILWIND_CLI_VERSION = line
+        self._detect(mocker, installed)
+
+        with pytest.warns(UserWarning, match=f"TAILWIND_CLI_VERSION is set to {line}, .* reports version {installed}"):
+            call_command("tailwind", "build")
+
     def test_version_latest_accepts_whatever_is_installed(
         self, settings: LazySettings, mocker: MockerFixture, recwarn: pytest.WarningsRecorder
     ):
