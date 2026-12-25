@@ -106,6 +106,7 @@ def build(*, force: bool, verbose: bool, minify: bool | None) -> None:  # noqa: 
 
         Multi-file mode: Each entry in TAILWIND_CLI_CSS_MAP
     """
+
     start_time = time.time()
     config = get_config()
 
@@ -203,6 +204,7 @@ def watch(*, verbose: bool, no_reloader: bool) -> None:
 
     Press Ctrl+C to stop watching.
     """
+
     stop_with_lifeline()
 
     if no_reloader:
@@ -229,6 +231,7 @@ def _run_watch_loop_in_reloader_child(*, verbose: bool) -> None:
     exits with the same code. The output matches `--noreload`: the `handle_command_errors` report,
     then the line Django prints for a CommandError.
     """
+
     try:
         handle_command_errors(run_watch_loop)(verbose=verbose)
     except CommandError as e:
@@ -276,6 +279,7 @@ def download_cli() -> None:
         - Internet connection required
         - No Node.js or npm required!
     """
+
     ensure_cli_binary(force_download=True)
     ensure_daisy_ui_plugin(force_download=True)
 
@@ -308,6 +312,7 @@ def show_config() -> None:
         - Check file paths and versions
         - Understand your current setup
     """
+
     print_configuration()
 
 
@@ -342,6 +347,7 @@ def setup_guide() -> None:
     Useful for a first-time setup, for checking a configuration that is not
     behaving, or for seeing which pieces are already in place.
     """
+
     click.secho("\n🚀 Django Tailwind CLI Setup Guide", fg="cyan", bold=True)
     click.secho("=" * 50, fg="cyan")
 
@@ -394,6 +400,7 @@ def setup_guide() -> None:
         except Exception as e:
             click.secho(f"   ❌ Download failed: {e}", fg="red")
             return
+
     if config.daisy_ui_plugin_dir:
         try:
             ensure_daisy_ui_plugin()
@@ -403,6 +410,7 @@ def setup_guide() -> None:
             return
 
     click.secho("\n🎨 Step 5: CSS Files Setup", fg="yellow", bold=True)
+
     # The same calls `build` makes, so what setup leaves behind is what build expects — including
     # the @source directives when TAILWIND_CLI_AUTO_SOURCE_EXTERNAL_APPS is on, and the .gitignore
     # that keeps the downloaded binary out of `git add .`.
@@ -423,6 +431,7 @@ def setup_guide() -> None:
         # the first left the rest missing, and the next `build` then failed on them.
         click.secho(f"   🔨 [{entry.name}] Building CSS...", fg="yellow")
         entry.dist_css.parent.mkdir(parents=True, exist_ok=True)
+
         # execute_tailwind_command swallows Ctrl+C, so without checking the result the guide would
         # walk on to its closing "Setup Complete" over a stylesheet that never got built.
         completed = execute_tailwind_command(
@@ -499,6 +508,7 @@ def troubleshoot() -> None:
         - Getting configuration errors
         - Need to debug your setup
     """
+
     print_troubleshooting_guide()
 
 
@@ -531,6 +541,7 @@ def show_performance_tips() -> None:
         - Reduce file watching overhead
         - Improve overall workflow efficiency
     """
+
     print_performance_tips()
 
 
@@ -538,6 +549,7 @@ def show_performance_tips() -> None:
 @handle_command_errors
 def remove_cli() -> None:
     """Remove the Tailwind CSS CLI and any downloaded daisyUI bundles."""
+
     c = get_config()
 
     # download_cli fetches the bundles in system-binary mode too, so they go before the early return.
@@ -569,6 +581,7 @@ def remove_cli() -> None:
 
 def _validate_server_command(name: str, source: str) -> None:
     """Raise CommandError unless `name` is a management command `tailwind runserver` can start."""
+
     if not name:
         raise CommandError(f"{source} must not be empty. Remove it to start runserver.")
     if name not in get_commands():
@@ -629,6 +642,7 @@ def runserver(
     For the full list of forwarded flags, see:
         python manage.py runserver --help
     """
+
     if run_server_command:
         # Django's runserver does not read the lifeline, so this command does before starting it.
         # Django's reloader restarts this command from sys.argv, so its child reads it too.
@@ -642,6 +656,7 @@ def runserver(
             fg="yellow",
             err=True,
         )
+
         # The flag is the deprecated spelling of --server-command runserver.
         if server_command not in (None, "runserver"):
             raise CommandError(

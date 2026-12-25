@@ -44,6 +44,7 @@ from tests.helpers import install_python_cli, install_stdin_probe_cli, install_s
 
 def _clear_legacy_css_settings(settings: LazySettings) -> None:
     """Drop single-file CSS settings so CSS_MAP is the sole source of truth."""
+
     for name in ("TAILWIND_CLI_SRC_CSS", "TAILWIND_CLI_DIST_CSS"):
         if hasattr(settings, name):
             delattr(settings, name)
@@ -54,6 +55,7 @@ class TestBuildWorkflowIntegration:
 
     def test_full_build_workflow_from_scratch(self, settings: LazySettings, tmp_project: Path):
         """Test complete build workflow starting from no files."""
+
         # Setup isolated environment
         settings.TAILWIND_CLI_SRC_CSS = tmp_project / "source.css"
         settings.TAILWIND_CLI_VERSION = "4.1.3"
@@ -87,6 +89,7 @@ class TestBuildWorkflowIntegration:
 
     def test_build_with_existing_custom_css(self, settings: LazySettings, tmp_project: Path):
         """Test build workflow preserves existing custom CSS content."""
+
         # Setup with custom CSS
         settings.TAILWIND_CLI_SRC_CSS = tmp_project / "custom.css"
 
@@ -110,6 +113,7 @@ class TestBuildWorkflowIntegration:
 
     def test_build_with_daisy_ui_integration(self, settings: LazySettings, tmp_project: Path):
         """Test build workflow with DaisyUI enabled."""
+
         settings.TAILWIND_CLI_SRC_CSS = tmp_project / "source.css"
         settings.TAILWIND_CLI_USE_DAISY_UI = True
         settings.TAILWIND_CLI_VERSION = "4.1.3"
@@ -150,6 +154,7 @@ class TestBuildWorkflowIntegration:
         change: str,
     ):
         """Every explicit build must let Tailwind process all inputs and options."""
+
         settings.TAILWIND_CLI_VERSION = "latest"
         settings.TAILWIND_CLI_SRC_CSS = tmp_project_with_cli.parent / "source.css"
         config = get_config()
@@ -161,6 +166,7 @@ class TestBuildWorkflowIntegration:
 
         call_command("tailwind", "build")
         stub_subprocess_run.assert_called_once()
+
         # Stand in for the output of the successful CLI call; deterministic mtimes
         # make the old shortcut skip the next build regardless of clock resolution.
         config.dist_css.parent.mkdir(parents=True, exist_ok=True)
@@ -192,6 +198,7 @@ class TestBuildWorkflowIntegration:
 
     def test_build_with_multiple_css_entries(self, settings: LazySettings, tmp_project: Path):
         """Test build command processes all CSS entries from CSS_MAP."""
+
         settings.TAILWIND_CLI_VERSION = "4.1.3"
 
         # Configure multiple CSS entries
@@ -239,6 +246,7 @@ class TestWatchModeIntegration:
 
     def test_watch_mode_setup_and_execution(self, settings: LazySettings, tmp_project: Path, stub_watch_popen: Mock):
         """Test watch mode command execution flow."""
+
         settings.TAILWIND_CLI_SRC_CSS = tmp_project / "source.css"
         settings.TAILWIND_CLI_VERSION = "4.1.3"  # Avoid latest version fetch
 
@@ -257,6 +265,7 @@ class TestWatchModeIntegration:
 
     def test_watch_with_multiple_css_entries(self, settings: LazySettings, tmp_project: Path):
         """Test watch command starts multiple processes for CSS_MAP entries."""
+
         settings.TAILWIND_CLI_VERSION = "4.1.3"
 
         # Configure multiple CSS entries
@@ -310,6 +319,7 @@ class TestWatchModeIntegration:
         in a worker thread. signal.signal() raises ValueError there, so the
         multi-entry watch path must not rely on signal handlers.
         """
+
         settings.TAILWIND_CLI_VERSION = "4.1.3"
         settings.TAILWIND_CLI_CSS_MAP = [
             ("admin.css", "admin.output.css"),
@@ -354,6 +364,7 @@ class TestWatchModeIntegration:
         self, settings: LazySettings, request: pytest.FixtureRequest, project: str
     ):
         """The Tailwind 4 CLI ends `--watch` on stdin EOF, which happens at once under `mise run`."""
+
         request.getfixturevalue(project)
         install_stdin_probe_cli(settings.TAILWIND_CLI_PATH)
 
@@ -368,6 +379,7 @@ class TestWatchModeIntegration:
         self, settings: LazySettings, request: pytest.FixtureRequest, capsys: CaptureFixture[str], project: str
     ):
         """One message naming the stylesheet, and a non-zero exit, with one stylesheet or several."""
+
         request.getfixturevalue(project)
         install_python_cli(settings.TAILWIND_CLI_PATH, "sys.exit(2)\n")
         first_entry = get_config().css_entries[0].name
@@ -383,6 +395,7 @@ class TestWatchModeIntegration:
         self, settings: LazySettings, capfd: CaptureFixture[str]
     ):
         """The failed watcher's last lines say why; the stopped watchers' output would bury them."""
+
         install_python_cli(
             settings.TAILWIND_CLI_PATH,
             """\
@@ -413,6 +426,7 @@ time.sleep(30)
     @pytest.mark.usefixtures("tmp_project")
     def test_single_watcher_stderr_drops_bun_noise(self, settings: LazySettings, capfd: CaptureFixture[str]):
         """The Bun filter used to cover only TAILWIND_CLI_CSS_MAP setups."""
+
         install_python_cli(
             settings.TAILWIND_CLI_PATH,
             'sys.stderr.write("EIO: i/o error\\nError: Cannot apply unknown utility class\\n")\n',
@@ -437,6 +451,7 @@ time.sleep(30)
         expected_staggers: int,
     ):
         """Multi-entry Popen calls must be spaced by _WATCH_SPAWN_STAGGER_S to avoid the Bun DLOPEN race."""
+
         settings.TAILWIND_CLI_VERSION = "4.1.3"
         settings.TAILWIND_CLI_CSS_MAP = [(f"src{i}.css", f"out{i}.output.css") for i in range(entry_count)]
         _clear_legacy_css_settings(settings)
@@ -465,6 +480,7 @@ time.sleep(30)
     @pytest.mark.usefixtures("tmp_project")
     def test_watch_keyboard_interrupt_handling(self, settings: LazySettings, capsys: CaptureFixture[str]):
         """Test watch mode handles KeyboardInterrupt gracefully."""
+
         settings.TAILWIND_CLI_VERSION = "4.1.3"  # Avoid latest version fetch
 
         with (
@@ -532,6 +548,7 @@ def _start_manage_py(
     **popen_kwargs: Any,
 ) -> subprocess.Popen[Any]:
     """Run `_MANAGE_PY` with ``args`` in ``tmp_path``, below ``parent`` if given."""
+
     manage_py = tmp_path / "manage.py"
     manage_py.write_text(_MANAGE_PY)
     repo_root = Path(__file__).resolve().parent.parent
@@ -547,6 +564,7 @@ def _start_manage_py(
         env[_WARNING_ENV] = "1"
     if extensions:
         env[_EXTENSIONS_ENV] = "1"
+
     return subprocess.Popen(
         [*(parent or []), sys.executable, str(manage_py), *args], cwd=tmp_path, env=env, **popen_kwargs
     )
@@ -559,6 +577,7 @@ def test_a_failing_watcher_ends_the_command_under_the_reloader(tmp_path: Path):
 
     The reloader and ``--noreload`` report the failure in the same words.
     """
+
     install_python_cli(tmp_path / "tailwindcss", "sys.exit(2)\n")
 
     stderrs: list[str] = []
@@ -570,6 +589,7 @@ def test_a_failing_watcher_ends_the_command_under_the_reloader(tmp_path: Path):
             _, stderr = watch_process.communicate(timeout=15)
         finally:
             watch_process.kill()
+
         assert watch_process.returncode == 1, args
         stderrs.append(stderr.decode())
 
@@ -588,6 +608,7 @@ def _wait_for(condition: Callable[[], bool], what: str, timeout: float = 10) -> 
 
 def _is_running(pid: int, kill: Callable[[int, int], None] = os.kill) -> bool:
     """Whether the process, or with ``os.killpg`` the process group, still exists."""
+
     try:
         kill(pid, 0)
     except ProcessLookupError:
@@ -627,11 +648,13 @@ def test_processes_after_sigkill(
     same with a server command from another app, and "exec-server" with one that replaces its process.
     "background" kills a parent without a lifeline, as a shell is, and the watcher has to keep running.
     """
+
     install_stdin_wait_cli(tmp_path / "tailwindcss")
     (tmp_path / "admin.css").write_text('@import "tailwindcss";')
     (tmp_path / "web.css").write_text('@import "tailwindcss";')
     outputs = ["admin.output.css", "web.output.css"] if multi else ["css/tailwind.css"]
     pid_files = [tmp_path / "assets" / output for output in outputs]
+
     # The test holds this stdin open, as a terminal does, so only the command can end the watcher.
     terminal_read, terminal_write = os.pipe()
     process = _start_manage_py(
@@ -647,6 +670,7 @@ def test_processes_after_sigkill(
         start_new_session=True,
     )
     os.close(terminal_read)
+
     try:
         _wait_for(lambda: all(f.exists() and f.read_text() for f in pid_files), "the watchers to start")
         cli_pids = [int(f.read_text()) for f in pid_files]
@@ -687,6 +711,7 @@ def test_processes_after_sigkill(
 )
 def test_the_server_with_django_extensions_installed(tmp_path: Path, option: list[str], expected: bytes):
     """Django's runserver is the default, and runserver_plus starts on request."""
+
     install_stdin_wait_cli(tmp_path / "tailwindcss")
     process = _start_manage_py(
         tmp_path,
@@ -697,6 +722,7 @@ def test_the_server_with_django_extensions_installed(tmp_path: Path, option: lis
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
+
     # Django 6.1 prints "Starting WSGI development server at".
     banners = (b"development server at http", b"Running on")
     output = b""
@@ -706,6 +732,7 @@ def test_the_server_with_django_extensions_installed(tmp_path: Path, option: lis
             output += line
             if any(banner in line for banner in banners):
                 break
+
         assert expected in output, output.decode()
     finally:
         with contextlib.suppress(ProcessLookupError):
@@ -718,6 +745,7 @@ def test_the_server_with_django_extensions_installed(tmp_path: Path, option: lis
 @pytest.mark.timeout(30)
 def test_a_server_that_ignores_sigterm_ends_with_tailwind_runserver(tmp_path: Path):
     """The watchdog kills such a server before `tailwind runserver` gives up on the watchdog."""
+
     install_stdin_wait_cli(tmp_path / "tailwindcss")
     process = _start_manage_py(
         tmp_path,
@@ -734,6 +762,7 @@ def test_a_server_that_ignores_sigterm_ends_with_tailwind_runserver(tmp_path: Pa
             if match := re.search(rb"fake_devserver ready \(pid (\d+)\)", line):
                 server_pid = int(match.group(1))
                 break
+
         assert server_pid is not None, "the server did not start"
 
         process.terminate()
@@ -761,6 +790,7 @@ def test_a_server_that_ignores_sigterm_ends_with_tailwind_runserver(tmp_path: Pa
 )
 def test_a_system_check_warning_appears_once(tmp_path: Path, args: list[str], ready_line: bytes | None):
     """Each warning appears once, though the watcher and the server run in several processes."""
+
     install_stdin_wait_cli(tmp_path / "tailwindcss")
     pid_file = tmp_path / "assets" / "css" / "tailwind.css"
     terminal_read, terminal_write = os.pipe()
@@ -774,6 +804,7 @@ def test_a_system_check_warning_appears_once(tmp_path: Path, args: list[str], re
         start_new_session=True,
     )
     os.close(terminal_read)
+
     assert process.stdout is not None
     output = b""
     try:
@@ -784,6 +815,7 @@ def test_a_system_check_warning_appears_once(tmp_path: Path, args: list[str], re
                     break
             else:
                 pytest.fail(f"The server did not start:\n{output.decode()}")
+
         # The watcher runs the checks before it starts the CLI.
         _wait_for(lambda: pid_file.exists() and pid_file.read_text() != "", "the watcher to start")
     finally:
@@ -801,6 +833,7 @@ def test_a_system_check_warning_appears_once(tmp_path: Path, args: list[str], re
 @pytest.mark.timeout(15)
 def test_the_watchdog_ends_like_a_server_killed_by_sigkill():
     """A server that died by SIGKILL makes the watchdog die by SIGKILL, without a traceback."""
+
     server = "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"
     watchdog = (
         "import sys\n"
@@ -819,12 +852,14 @@ class TestProcessManagerIntegration:
 
     def test_process_manager_initialization(self):
         """Test ProcessManager creates clean initial state."""
+
         manager = ProcessManager()
         assert manager.processes == []
         assert manager.shutdown_requested is False
 
     def test_children_get_no_lifeline_on_windows(self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture):
         """Popen refuses ``pass_fds`` on Windows, so neither child may get it there."""
+
         monkeypatch.setattr(sys, "platform", "win32")
         popen = mocker.patch("subprocess.Popen")
         mocker.patch("signal.signal")
@@ -838,7 +873,9 @@ class TestProcessManagerIntegration:
 
     def test_process_manager_cleanup_on_shutdown(self):
         """Test ProcessManager properly cleans up processes."""
+
         manager = ProcessManager()
+
         # Mock process that's still running
         mock_process = Mock()
         mock_process.poll.return_value = None  # Still running
@@ -855,7 +892,9 @@ class TestProcessManagerIntegration:
 
     def test_process_manager_handles_already_exited_processes(self):
         """Test ProcessManager handles processes that already exited."""
+
         manager = ProcessManager()
+
         # Mock process that already exited
         mock_process = Mock()
         mock_process.poll.return_value = 0  # Already exited
@@ -870,6 +909,7 @@ class TestProcessManagerIntegration:
     @pytest.mark.parametrize("manager_cls", [ProcessManager, MultiWatchProcessManager])
     def test_signal_handler_flips_shutdown_flag_without_cleanup(self, manager_cls: type):
         """Handler must only flip the flag — cleanup is owned by start_xxx' finally."""
+
         manager = manager_cls()
         mock_process = Mock()
         mock_process.poll.return_value = None
@@ -885,6 +925,7 @@ class TestProcessManagerIntegration:
     @pytest.mark.parametrize("manager_cls", [ProcessManager, MultiWatchProcessManager])
     def test_sigterm_in_main_thread_triggers_shutdown(self, manager_cls: type):
         """SIGTERM received in the main thread must flip the shutdown flag."""
+
         manager = manager_cls()
         original = signal.getsignal(signal.SIGTERM)
         signal.signal(signal.SIGTERM, manager._signal_handler)
@@ -897,6 +938,7 @@ class TestProcessManagerIntegration:
     @pytest.mark.parametrize("manager_cls", [ProcessManager, MultiWatchProcessManager])
     def test_signal_handler_is_idempotent(self, manager_cls: type, capsys: CaptureFixture[str]):
         """Repeated SIGTERMs must produce a single shutdown message (e.g. when pkill matches both wrapper and child)."""
+
         manager = manager_cls()
         manager._signal_handler(signal.SIGTERM, None)
         manager._signal_handler(signal.SIGTERM, None)
@@ -963,6 +1005,7 @@ class TestBunStderrFilter:
 
     def test_drain_filtered_stderr_drops_everything_after_shutdown(self, capsys: CaptureFixture[str]):
         """Post-shutdown stderr is just churn from terminating subprocesses; drop it."""
+
         stream = io.StringIO("Done in 32ms\n[ERROR] something legit\n")
 
         _drain_filtered_stderr(stream, lambda: True)
@@ -977,6 +1020,7 @@ class TestCLIDownloadIntegration:
     @pytest.mark.usefixtures("tmp_project")
     def test_cli_download_announces_start_and_completion(self, capsys: CaptureFixture[str]):
         """The command announces start and completion; byte progress is covered in test_http.py."""
+
         with patch("django_tailwind_cli.utils.http.download_with_progress", side_effect=write_fake_cli):
             call_command("tailwind", "download_cli")
 
@@ -987,6 +1031,7 @@ class TestCLIDownloadIntegration:
     @pytest.mark.usefixtures("tmp_project")
     def test_cli_permissions_after_download(self):
         """Test CLI gets correct executable permissions after download."""
+
         with patch("django_tailwind_cli.utils.http.download_with_progress", side_effect=write_fake_cli):
             call_command("tailwind", "download_cli")
 
@@ -1010,12 +1055,14 @@ class TestCrossPlatformCompatibility:
     @pytest.mark.usefixtures("tmp_project")
     def test_platform_specific_cli_paths(self, mock_system: str, expected_extension: str):
         """Test CLI paths are platform-appropriate."""
+
         with patch("platform.system", return_value=mock_system):
             config = get_config()
             assert config.cli_path.name.endswith(expected_extension)
 
     def test_path_handling_with_spaces(self, settings: LazySettings, tmp_path: Path):
         """Test paths with spaces are handled correctly."""
+
         # Create path with spaces
         spaced_path = tmp_path / "path with spaces"
         spaced_path.mkdir(parents=True, exist_ok=True)
@@ -1046,6 +1093,7 @@ class TestErrorRecoveryScenarios:
 
     def test_recovery_from_missing_directories(self, settings: LazySettings, tmp_path: Path):
         """Test recovery when required directories are missing."""
+
         settings.BASE_DIR = tmp_path
         settings.TAILWIND_CLI_PATH = tmp_path / "missing" / "path" / ".django_tailwind_cli"
         settings.STATICFILES_DIRS = (tmp_path / "missing" / "assets",)
@@ -1067,6 +1115,7 @@ class TestErrorRecoveryScenarios:
 
     def test_handling_of_permission_errors(self, settings: LazySettings, tmp_project: Path):
         """Test handling of permission errors during file operations."""
+
         # Create directory with restricted permissions (Unix only)
         if platform.system() != "Windows":
             restricted_dir = tmp_project / "restricted"
@@ -1095,6 +1144,7 @@ class TestVerboseLoggingIntegration:
     @pytest.mark.usefixtures("tmp_project")
     def test_build_verbose_logging(self, capsys: CaptureFixture[str]):
         """Test verbose logging in build command."""
+
         with (
             patch("django_tailwind_cli.utils.http.download_with_progress") as mock_download,
             patch("subprocess.run") as mock_subprocess,
@@ -1113,6 +1163,7 @@ class TestVerboseLoggingIntegration:
     @pytest.mark.usefixtures("tmp_project", "stub_watch_popen")
     def test_watch_verbose_logging(self, capsys: CaptureFixture[str]):
         """Test verbose logging in watch command."""
+
         with patch("django_tailwind_cli.utils.http.download_with_progress") as mock_download:
             # Mock download function to create actual file
             mock_download.side_effect = write_fake_cli

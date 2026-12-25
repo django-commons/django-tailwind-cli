@@ -90,6 +90,7 @@ def tailwind_css(name: str | None = None) -> dict[str, bool | list[str]]:
         - TAILWIND_CLI_CSS_MAP: List of (source, destination) tuples for multiple CSS files
         - DEBUG: Controls cache behavior and development features
     """
+
     entries = get_css_entries()
 
     if name:
@@ -100,6 +101,7 @@ def tailwind_css(name: str | None = None) -> dict[str, bool | list[str]]:
                     "debug": settings.DEBUG,
                     "tailwind_css_files": [entry.dist_css_base],
                 }
+
         # Name not found - return empty list
         return {"debug": settings.DEBUG, "tailwind_css_files": []}
     else:

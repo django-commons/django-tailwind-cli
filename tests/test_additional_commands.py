@@ -26,6 +26,7 @@ from tests.helpers import write_fake_cli
 @pytest.fixture(autouse=True)
 def configure_test_settings(tmp_project: Path, settings: LazySettings, mocker: MockerFixture):
     """Configure settings for all tests in this module."""
+
     # Outside STATICFILES_DIRS on purpose — a source CSS below it warns, see config.py.
     settings.TAILWIND_CLI_SRC_CSS = tmp_project / "css" / "input.css"
     settings.TAILWIND_CLI_USE_DAISY_UI = False
@@ -45,6 +46,7 @@ class TestConfigCommand:
 
     def test_config_command_basic_output(self, capsys: CaptureFixture[str]):
         """Test that config command displays basic configuration information."""
+
         call_command("tailwind", "config")
         captured = capsys.readouterr()
 
@@ -59,6 +61,7 @@ class TestConfigCommand:
 
     def test_config_command_version_info(self, capsys: CaptureFixture[str]):
         """Test that config command shows version information."""
+
         call_command("tailwind", "config")
         captured = capsys.readouterr()
 
@@ -68,6 +71,7 @@ class TestConfigCommand:
 
     def test_config_command_with_daisy_ui(self, settings: LazySettings, capsys: CaptureFixture[str]):
         """Test config command shows correct DaisyUI status when enabled."""
+
         settings.TAILWIND_CLI_USE_DAISY_UI = True
         settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
         call_command("tailwind", "config")
@@ -80,6 +84,7 @@ class TestConfigCommand:
         self, settings: LazySettings, tmp_path: Path, capsys: CaptureFixture[str]
     ):
         """The plugin path is what a hand-written source CSS has to reference."""
+
         settings.TAILWIND_CLI_USE_DAISY_UI = True
         settings.TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
         settings.TAILWIND_CLI_DAISY_UI_VERSION = "5.8.2"
@@ -93,6 +98,7 @@ class TestConfigCommand:
 
     def test_config_command_with_auto_download_disabled(self, settings: LazySettings, capsys: CaptureFixture[str]):
         """Test config command shows correct auto download status when disabled."""
+
         settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False
         call_command("tailwind", "config")
         captured = capsys.readouterr()
@@ -101,6 +107,7 @@ class TestConfigCommand:
 
     def test_config_command_file_paths(self, capsys: CaptureFixture[str]):
         """Test that config command shows file paths and existence status."""
+
         config = get_config()
 
         # Create some files to test existence checks
@@ -119,6 +126,7 @@ class TestConfigCommand:
 
     def test_config_command_django_settings(self, settings: LazySettings, capsys: CaptureFixture[str]):
         """Test that config command displays Django settings."""
+
         settings.TAILWIND_CLI_PATH = "/custom/path"
         settings.TAILWIND_CLI_SRC_CSS = "custom/input.css"
         settings.TAILWIND_CLI_DIST_CSS = "custom/output.css"
@@ -134,6 +142,7 @@ class TestConfigCommand:
 
     def test_config_command_platform_info(self, capsys: CaptureFixture[str]):
         """Test that config command displays platform information."""
+
         call_command("tailwind", "config")
         captured = capsys.readouterr()
 
@@ -143,6 +152,7 @@ class TestConfigCommand:
 
     def test_config_command_download_url(self, capsys: CaptureFixture[str]):
         """Test that config command displays download URL."""
+
         call_command("tailwind", "config")
         captured = capsys.readouterr()
 
@@ -151,6 +161,7 @@ class TestConfigCommand:
 
     def test_config_command_status_summary_ready(self, capsys: CaptureFixture[str]):
         """Test config command shows ready status when files exist."""
+
         config = get_config()
 
         # Create CLI binary and source CSS
@@ -166,6 +177,7 @@ class TestConfigCommand:
 
     def test_config_command_status_summary_setup_required(self, capsys: CaptureFixture[str]):
         """Test config command shows setup required when files missing."""
+
         call_command("tailwind", "config")
         captured = capsys.readouterr()
 
@@ -179,6 +191,7 @@ class TestTroubleshootCommand:
 
     def test_troubleshoot_command_basic_output(self, capsys: CaptureFixture[str]):
         """Test that troubleshoot command displays help information."""
+
         call_command("tailwind", "troubleshoot")
         captured = capsys.readouterr()
 
@@ -190,6 +203,7 @@ class TestTroubleshootCommand:
 
     def test_troubleshoot_covers_the_collectstatic_manifest_failure(self, capsys: CaptureFixture[str]):
         """The most common deployment failure has to be findable by its error string."""
+
         call_command("tailwind", "troubleshoot")
         captured = capsys.readouterr()
 
@@ -203,6 +217,7 @@ class TestSetupCommand:
 
     def test_setup_guide_spells_out_the_production_order(self, capsys: CaptureFixture[str], mocker: MockerFixture):
         """A build that runs after collectstatic leaves the manifest without an entry."""
+
         # The guide only reaches its closing steps when the trial build succeeds.
         mocker.patch("subprocess.run", return_value=mocker.Mock(returncode=0, stderr=""))
 
@@ -218,6 +233,7 @@ class TestOptimizeCommand:
 
     def test_optimize_command_basic_output(self, capsys: CaptureFixture[str]):
         """Test that optimize command displays optimization tips."""
+
         call_command("tailwind", "optimize")
         captured = capsys.readouterr()
 
@@ -234,6 +250,7 @@ class TestErrorHandling:
 
     def test_handle_command_errors_decorator_command_error(self, mocker: MockerFixture):
         """The hint is printed, then the failure continues as a CommandError for Django to render."""
+
         mock_secho = mocker.patch("click.secho")
 
         @handle_command_errors
@@ -247,6 +264,7 @@ class TestErrorHandling:
 
     def test_handle_command_errors_decorator_file_not_found(self, mocker: MockerFixture):
         """The hint is printed, then the failure continues as a CommandError for Django to render."""
+
         mock_secho = mocker.patch("click.secho")
 
         @handle_command_errors
@@ -260,6 +278,7 @@ class TestErrorHandling:
 
     def test_handle_command_errors_decorator_permission_error(self, mocker: MockerFixture):
         """The hint is printed, then the failure continues as a CommandError for Django to render."""
+
         mock_secho = mocker.patch("click.secho")
 
         @handle_command_errors
@@ -285,6 +304,7 @@ class TestErrorHandling:
 
     def test_handle_command_errors_decorator_generic_exception(self, mocker: MockerFixture):
         """A bug is not a user error: the hint is printed, the exception keeps its type."""
+
         mock_secho = mocker.patch("click.secho")
 
         @handle_command_errors
@@ -298,6 +318,7 @@ class TestErrorHandling:
 
     def test_handle_command_errors_decorator_success(self, mocker: MockerFixture):
         """Test error decorator doesn't interfere with successful execution."""
+
         mock_exit = mocker.patch("sys.exit")
 
         @handle_command_errors
@@ -311,6 +332,7 @@ class TestErrorHandling:
 
     def test_build_verbose_flag(self, capsys: CaptureFixture[str]):
         """Test build command with verbose flag shows additional output."""
+
         config = get_config()
         config.cli_path.parent.mkdir(parents=True, exist_ok=True)
         config.cli_path.write_text("fake binary")
@@ -324,6 +346,7 @@ class TestErrorHandling:
     @pytest.mark.usefixtures("bypass_autoreload", "stub_watch_popen")
     def test_watch_verbose_flag(self, capsys: CaptureFixture[str]):
         """Test watch command with verbose flag shows additional output."""
+
         config = get_config()
         config.cli_path.parent.mkdir(parents=True, exist_ok=True)
         config.cli_path.write_text("fake binary")
@@ -344,6 +367,7 @@ class TestCommandErrorHandlingIsWiredUp:
         The marker is checked rather than plain wrapping, because click.pass_context wraps too —
         runserver would otherwise look decorated when it is not.
         """
+
         from django_tailwind_cli.management.commands.tailwind import app
 
         undecorated = sorted(
@@ -377,6 +401,7 @@ class TestCommandErrorHandlingIsWiredUp:
         expected: type[Exception],
     ):
         """Driven through call_command, so the decorator order is what is under test."""
+
         mocker.patch("django_tailwind_cli.management.commands._guides.get_config", side_effect=raised)
 
         with pytest.raises(expected):
@@ -396,6 +421,7 @@ class TestCallCommandKeywordOptions:
 
     def test_a_subcommand_flag_passed_as_a_keyword_takes_effect(self, capsys: CaptureFixture[str]):
         """Not merely accepted — it has to actually reach the command."""
+
         call_command("tailwind", "build", verbose=True)
 
         assert "Starting Tailwind CSS build process" in capsys.readouterr().out
@@ -423,11 +449,13 @@ class TestCallCommandKeywordOptions:
         The list is Django's own `base_stealth_options` plus the parsed options every management
         command carries; all seven were accepted under django-typer.
         """
+
         call_command("tailwind", "config", **option)
 
     def test_output_goes_to_a_supplied_stdout(self):
         """Accepting `stdout` and then writing past it would be the silent drop this class exists
         to prevent, so it is redirected rather than swallowed."""
+
         buffer = io.StringIO()
 
         call_command("tailwind", "config", stdout=buffer)
@@ -440,6 +468,7 @@ class TestCallCommandKeywordOptions:
         `call_command` pushes its keywords into the context *after* django-click has built it, so
         an option whose only effect is a parse callback is inert unless it goes back through argv.
         """
+
         seen: dict[str, object] = {}
         original = TailwindGroup.invoke
 
@@ -458,6 +487,7 @@ class TestCallCommandKeywordOptions:
 
     def test_the_negative_spelling_of_a_flag_is_accepted(self):
         """`no_color` worked only because it was hand-listed; `no_traceback` is the same shape."""
+
         call_command("tailwind", "config", no_traceback=True)
 
     def test_a_group_option_value_does_not_shadow_the_subcommand(self, capsys: CaptureFixture[str]):
@@ -466,6 +496,7 @@ class TestCallCommandKeywordOptions:
         The routed group options are prepended to argv, so scanning all of argv for a command name
         finds the *value* and routes the caller's options to a command they never asked for.
         """
+
         call_command("tailwind", "build", settings="config", verbose=True)
 
         assert "Starting Tailwind CSS build process" in capsys.readouterr().out
@@ -476,6 +507,7 @@ class TestCallCommandKeywordOptions:
         Django's guard passes it, because the group reports every subcommand's options as valid,
         and the router then has nowhere to put it. Refusing beats dropping it in silence.
         """
+
         with pytest.raises(TypeError, match="verbose") as excinfo:
             call_command("tailwind", "config", verbose=True)
 
@@ -486,6 +518,7 @@ class TestCallCommandKeywordOptions:
 def test_group_options_are_spelled_back_as_argv():
     """The one mechanism behind both directions: a keyword name, its negative spelling, and the
     argv click's own parser would have read."""
+
     kwargs: dict[str, object] = {"verbosity": 0, "no_traceback": True, "force_color": True}
 
     argv = keyword_argv(app.params, kwargs)
@@ -503,5 +536,6 @@ def test_every_subcommand_but_runserver_is_a_tailwind_command():
 
     `runserver` is a plain `click.Command` on purpose: its server command runs the checks.
     """
+
     assert app.commands
     assert [name for name, c in app.commands.items() if not isinstance(c, TailwindCommand)] == ["runserver"]

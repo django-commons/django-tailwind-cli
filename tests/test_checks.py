@@ -25,6 +25,7 @@ pytestmark = pytest.mark.usefixtures("fake_project_settings")
 
 def test_default_configuration_passes():
     """The managed default source CSS lives outside the static directories."""
+
     assert check_src_css_outside_static_dirs(app_configs=None) == []
 
 
@@ -79,6 +80,7 @@ def test_list_form_staticfiles_dir_entry_is_checked(settings: Settings):
 
 def test_relative_staticfiles_dir_entry_is_checked(settings: Settings, mocker: MockerFixture):
     """Django resolves a relative entry against the working directory."""
+
     mocker.patch("os.getcwd", return_value=str(settings.BASE_DIR))
     settings.STATICFILES_DIRS = ["assets"]
     settings.TAILWIND_CLI_SRC_CSS = "assets/source.css"
@@ -101,6 +103,7 @@ def test_every_css_map_source_is_reported(settings: Settings):
 
 def test_dist_css_does_not_trigger_the_check(settings: Settings):
     """The build output always lives in a static directory — only the source may not."""
+
     settings.TAILWIND_CLI_DIST_CSS = "css/tailwind.css"
 
     assert check_src_css_outside_static_dirs(app_configs=None) == []
@@ -108,6 +111,7 @@ def test_dist_css_does_not_trigger_the_check(settings: Settings):
 
 def test_a_real_bug_is_not_swallowed(mocker: MockerFixture):
     """The guard exists for misconfiguration; a genuine ValueError must still reach `manage.py check`."""
+
     mocker.patch(
         "django_tailwind_cli.checks.find_src_css_in_static_dirs",
         side_effect=ValueError("something went wrong resolving a path"),
@@ -119,6 +123,7 @@ def test_a_real_bug_is_not_swallowed(mocker: MockerFixture):
 
 def test_broken_configuration_is_left_to_the_commands(settings: Settings):
     """An unusable configuration raises elsewhere; the check must not mask it with its own error."""
+
     settings.STATICFILES_DIRS = []
 
     assert check_src_css_outside_static_dirs(app_configs=None) == []
@@ -126,6 +131,7 @@ def test_broken_configuration_is_left_to_the_commands(settings: Settings):
 
 def test_rendering_the_template_tag_emits_no_warning(settings: Settings, recwarn: pytest.WarningsRecorder):
     """The check replaced a warning that fired on every render."""
+
     from django.template import Context, Template
 
     settings.TAILWIND_CLI_SRC_CSS = "assets/css/source.css"
@@ -142,6 +148,7 @@ def test_a_subcommand_on_the_command_line_runs_the_system_checks(mocker: MockerF
     Without this, W001 would fire only on `manage.py check` and `runserver` — and nothing else in
     the suite would notice, because every other check test calls the function directly.
     """
+
     check = mocker.patch.object(BaseCommand, "check")
 
     app.run_from_argv(["manage.py", "tailwind", "config"])
@@ -151,6 +158,7 @@ def test_a_subcommand_on_the_command_line_runs_the_system_checks(mocker: MockerF
 
 def test_call_command_skips_the_checks_as_django_does(mocker: MockerFixture):
     """`call_command` sets skip_checks=True unless told otherwise; this command is not special."""
+
     check = mocker.patch.object(BaseCommand, "check")
 
     call_command("tailwind", "config")
@@ -173,6 +181,7 @@ def test_a_subcommand_help_screen_does_not_run_the_checks(mocker: MockerFixture,
     building that subcommand's context, which is after the group callback, so checks hung off the
     callback would kill `tailwind build --help` on a project whose checks fail.
     """
+
     check = mocker.patch.object(BaseCommand, "check")
 
     app.run_from_argv(["manage.py", "tailwind", "build", "--help"])
@@ -183,6 +192,7 @@ def test_a_subcommand_help_screen_does_not_run_the_checks(mocker: MockerFixture,
 
 def test_skip_checks_on_the_command_line_skips_them(mocker: MockerFixture):
     """Every Django management command takes --skip-checks; django-click leaves it out."""
+
     check = mocker.patch.object(BaseCommand, "check")
 
     app.run_from_argv(["manage.py", "tailwind", "--skip-checks", "config"])
@@ -198,6 +208,7 @@ def test_force_color_reaches_the_system_checks(mocker: MockerFixture):
     force_color, which cannot be true by accident: pytest's captured stdout is not a terminal, so
     an unstyled result is what every other path produces.
     """
+
     check = mocker.patch.object(BaseCommand, "check", autospec=True)
 
     call_command("tailwind", "config", skip_checks=False, force_color=True)
@@ -211,6 +222,7 @@ def test_skip_checks_after_the_subcommand_skips_them(mocker: MockerFixture):
 
     A group puts the option before the subcommand name, which nobody would guess.
     """
+
     check = mocker.patch.object(BaseCommand, "check")
 
     app.run_from_argv(["manage.py", "tailwind", "config", "--skip-checks"])
@@ -233,6 +245,7 @@ class TestCliExtraDeprecation:
         self, settings: Settings, tmp_path: Path, name: str, reported: bool
     ):
         """The build passes with this binary, so nothing else would report it."""
+
         settings.TAILWIND_CLI_USE_DAISY_UI = True
         settings.TAILWIND_CLI_DAISY_UI_SOURCE = "plugin"
         settings.TAILWIND_CLI_PATH = str(install_fake_cli(tmp_path / name))
@@ -318,11 +331,13 @@ class TestRunserverDefaultChanged:
 
     def test_without_django_extensions_passes(self):
         """The test settings do not install django_extensions."""
+
         assert check_runserver_default_changed(app_configs=None) == []
 
     @pytest.mark.usefixtures("django_extensions_installed")
     def test_without_werkzeug_passes(self, mocker: MockerFixture):
         """runserver_plus needs werkzeug, so without it tailwind runserver always started runserver."""
+
         mocker.patch("importlib.util.find_spec", return_value=None)
 
         assert check_runserver_default_changed(app_configs=None) == []
@@ -369,6 +384,7 @@ class TestBareDaisyUiPluginReference:
 
     def test_an_explicit_official_repository_is_named_as_the_cause(self, settings: Settings, tmp_path: Path):
         """The source setting may be unset; the hint must not blame it."""
+
         settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
         settings.TAILWIND_CLI_SRC_REPO = "tailwindlabs/tailwindcss"
         self._own_css(settings, tmp_path, '@plugin "daisyui";\n')
@@ -386,6 +402,7 @@ class TestBareDaisyUiPluginReference:
 
     def test_an_explicit_cli_extra_repository_passes(self, settings: Settings, tmp_path: Path):
         """tailwind-cli-extra is still downloaded, and it resolves the name."""
+
         settings.TAILWIND_CLI_SRC_REPO = "dobicinaitis/tailwind-cli-extra"
         self._own_css(settings, tmp_path, '@plugin "daisyui";\n')
 
@@ -395,6 +412,7 @@ class TestBareDaisyUiPluginReference:
         self, settings: Settings, tmp_path: Path, mocker: MockerFixture
     ):
         """os.path.relpath raises ValueError across Windows drives."""
+
         self._own_css(settings, tmp_path, '@plugin "daisyui";\n')
         mocker.patch("os.path.relpath", side_effect=ValueError("path is on mount 'D:'"))
 
@@ -409,6 +427,7 @@ class TestBareDaisyUiPluginReference:
 
     def test_an_own_build_passes(self, settings: Settings, tmp_path: Path):
         """An own build can bundle daisyUI and resolve the name."""
+
         settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
         self._own_css(settings, tmp_path, '@plugin "daisyui";\n')
 
@@ -434,6 +453,7 @@ class TestBareDaisyUiPluginReference:
 
     def test_the_managed_source_css_passes(self, tmp_path: Path):
         """The library rewrites its own file on the next build."""
+
         managed = tmp_path / ".django_tailwind_cli" / "source.css"
         managed.parent.mkdir()
         managed.write_text('@import "tailwindcss";\n@plugin "daisyui";\n')

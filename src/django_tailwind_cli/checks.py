@@ -51,6 +51,7 @@ def check_src_css_outside_static_dirs(app_configs: Any, **kwargs: Any) -> list[D
     the source file is published alongside the build output. Silence it through
     ``SILENCED_SYSTEM_CHECKS`` if that is what you want.
     """
+
     try:
         offenders = find_src_css_in_static_dirs()
     except ConfigurationError:
@@ -74,9 +75,11 @@ def check_src_css_outside_static_dirs(app_configs: Any, **kwargs: Any) -> list[D
 @register()
 def check_cli_extra_deprecation(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
     """Report a configuration that runs tailwind-cli-extra."""
+
     if cli_extra_leftover():
         # check_daisy_ui_source_is_set reports this setup.
         return []
+
     try:
         extra = runs_cli_extra()
     except ConfigurationError:
@@ -106,6 +109,7 @@ def check_daisy_ui_source_is_set(app_configs: Any, **kwargs: Any) -> list[Django
     The tailwind commands stop with a ConfigurationError in this setup. This is a warning, because an
     error would also stop every other management command that runs the checks.
     """
+
     leftover = cli_extra_leftover()
     if leftover is None:
         return []
@@ -117,6 +121,7 @@ def check_daisy_ui_source_is_set(app_configs: Any, **kwargs: Any) -> list[Django
 @register()
 def check_runserver_default_changed(app_configs: Any, **kwargs: Any) -> list[DjangoWarning]:  # noqa: ARG001
     """Report a project where `tailwind runserver` started runserver_plus by default up to 4.11."""
+
     if get_server_command() is not None:
         return []
     if not apps.is_installed("django_extensions") or importlib.util.find_spec("werkzeug") is None:
@@ -142,8 +147,10 @@ def check_daisy_ui_plugin_reference(app_configs: Any, **kwargs: Any) -> list[Dja
     The official CLI fails with "Can't resolve 'daisyui'", which does not name the setting that caused it.
     The managed source CSS is skipped: the next build rewrites it.
     """
+
     if not getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False) or cli_extra_leftover():
         return []
+
     try:
         if runs_cli_extra() or uses_own_build():
             # tailwind-cli-extra resolves the name, and an own build can do so as well.
@@ -160,6 +167,7 @@ def check_daisy_ui_plugin_reference(app_configs: Any, **kwargs: Any) -> list[Dja
             continue
         if not _BARE_DAISY_UI_PLUGIN.search(content):
             continue
+
         plugin_dir = daisy_ui_plugin_reference(src_css.parent)
         source_not, plugin = daisy_ui_directives(plugin_dir)
         warnings.append(
@@ -175,4 +183,5 @@ def check_daisy_ui_plugin_reference(app_configs: Any, **kwargs: Any) -> list[Dja
                 id=BARE_DAISY_UI_PLUGIN,
             )
         )
+
     return warnings

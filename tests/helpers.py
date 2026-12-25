@@ -31,6 +31,7 @@ def write_fake_cli(
     Args:
         content: Bytes to write. Tests that assert on the file's content pass their own.
     """
+
     filepath.parent.mkdir(parents=True, exist_ok=True)
     filepath.write_bytes(content)
 
@@ -54,6 +55,7 @@ def install_fake_cli(path: Path, *, content: bytes = b"fake-cli-binary") -> Path
     Not the same function as ``write_fake_cli``, and the chmod is why — see its docstring above.
     This one claims the binary is already there, so the executable bit is part of the claim.
     """
+
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
     path.chmod(0o755)
@@ -95,6 +97,7 @@ def install_python_cli(path: Path, tail: str) -> Path:
     A ``/bin/sh`` wrapper rather than a ``#!python`` shebang: the kernel rejects a shebang with
     spaces in the interpreter path or one longer than its limit.
     """
+
     script_path = path.with_name(f"{path.name}.py")
     script_path.parent.mkdir(parents=True, exist_ok=True)
     script_path.write_text(_FAKE_CLI_PREAMBLE + tail)
@@ -109,6 +112,7 @@ def install_stdin_probe_cli(path: Path) -> Path:
     ``open`` to its ``--output`` file instead, then exits so the watch command returns.
     POSIX only: ``select()`` on a pipe is not available on Windows.
     """
+
     return install_python_cli(path, _STDIN_PROBE_TAIL)
 
 
@@ -118,4 +122,5 @@ def install_stdin_wait_cli(path: Path) -> Path:
     It writes its PID to its ``--output`` file, then blocks on stdin, as the Tailwind 4 CLI does.
     POSIX only.
     """
+
     return install_python_cli(path, _STDIN_WAIT_TAIL)

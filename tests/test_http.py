@@ -29,6 +29,7 @@ def urllib_error(code: int, msg: str, **hdrs: str) -> UrllibHTTPError:
     `fp=None` is not a shortcut: urllib allocates a file object of its own in that case, which is
     exactly the resource `TestTheUrllibErrorIsClosed` is about.
     """
+
     headers = HTTPMessage()
     for name, value in hdrs.items():
         headers[name] = value
@@ -40,6 +41,7 @@ class TestFetchRedirectLocation:
 
     def test_fetch_redirect_location_timeout_error(self):
         """Test timeout error handling."""
+
         mock_error = URLError(socket.timeout("timeout"))
 
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
@@ -50,6 +52,7 @@ class TestFetchRedirectLocation:
 
     def test_fetch_redirect_location_connection_error(self):
         """Test connection error handling."""
+
         mock_error = URLError(ConnectionRefusedError("connection refused"))
 
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
@@ -60,6 +63,7 @@ class TestFetchRedirectLocation:
 
     def test_fetch_redirect_location_generic_error(self):
         """Test generic URL error handling."""
+
         mock_error = URLError("generic error")
 
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
@@ -70,6 +74,7 @@ class TestFetchRedirectLocation:
 
     def test_fetch_redirect_location_timeout_error_direct(self):
         """Test direct timeout error handling."""
+
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
             mock_opener = mock_build_opener.return_value
             mock_opener.open.side_effect = TimeoutError("timeout")
@@ -78,6 +83,7 @@ class TestFetchRedirectLocation:
 
     def test_fetch_redirect_location_generic_exception(self):
         """Test generic exception handling."""
+
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
             mock_opener = mock_build_opener.return_value
             mock_opener.open.side_effect = ValueError("unexpected")
@@ -87,6 +93,7 @@ class TestFetchRedirectLocation:
     @pytest.mark.parametrize("code,reason", [(429, "Too Many Requests"), (503, "Service Unavailable")])
     def test_only_a_404_means_that_the_page_is_missing(self, code: int, reason: str):
         """A caller must be able to tell a missing file from a server that does not answer the question."""
+
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
             mock_build_opener.return_value.open.side_effect = urllib_error(code, reason)
             with pytest.raises(http.HTTPError, match=f"HTTP {code}: {reason}"):
@@ -98,6 +105,7 @@ class TestDownloadWithProgress:
 
     def test_download_with_progress_timeout_error(self, tmp_path: Path):
         """Test download timeout error."""
+
         mock_error = URLError(socket.timeout("timeout"))
         filepath = tmp_path / "test_download.txt"
 
@@ -107,6 +115,7 @@ class TestDownloadWithProgress:
 
     def test_download_with_progress_connection_error(self, tmp_path: Path):
         """Test download connection error."""
+
         mock_error = URLError(ConnectionRefusedError("connection refused"))
         filepath = tmp_path / "test_download.txt"
 
@@ -116,6 +125,7 @@ class TestDownloadWithProgress:
 
     def test_download_with_progress_timeout_error_direct(self, tmp_path: Path):
         """Test direct timeout error."""
+
         filepath = tmp_path / "test_download.txt"
 
         with patch("django_tailwind_cli.utils.http.urlopen", side_effect=TimeoutError("timeout")):
@@ -124,6 +134,7 @@ class TestDownloadWithProgress:
 
     def test_download_with_progress_generic_exception(self, tmp_path: Path):
         """Test generic exception during download."""
+
         filepath = tmp_path / "test_download.txt"
 
         with patch("django_tailwind_cli.utils.http.urlopen", side_effect=ValueError("unexpected")):
@@ -136,6 +147,7 @@ class TestGetContentSync:
 
     def test_get_content_sync_timeout_error(self):
         """Test content retrieval timeout."""
+
         mock_error = URLError(socket.timeout("timeout"))
 
         with patch("django_tailwind_cli.utils.http.urlopen", side_effect=mock_error):
@@ -144,6 +156,7 @@ class TestGetContentSync:
 
     def test_get_content_sync_connection_error(self):
         """Test content retrieval connection error."""
+
         mock_error = URLError(ConnectionRefusedError("connection refused"))
 
         with patch("django_tailwind_cli.utils.http.urlopen", side_effect=mock_error):
@@ -152,12 +165,14 @@ class TestGetContentSync:
 
     def test_get_content_sync_timeout_error_direct(self):
         """Test direct timeout error."""
+
         with patch("django_tailwind_cli.utils.http.urlopen", side_effect=TimeoutError("timeout")):
             with pytest.raises(http.RequestTimeoutError, match="Request timeout"):
                 http.get_content_sync("https://example.com/api")
 
     def test_get_content_sync_generic_exception(self):
         """Test generic exception during content retrieval."""
+
         with patch("django_tailwind_cli.utils.http.urlopen", side_effect=ValueError("unexpected")):
             with pytest.raises(http.RequestError, match="Unexpected error"):
                 http.get_content_sync("https://example.com/api")
@@ -172,6 +187,7 @@ def _build_response_mock(
     reason: str = "OK",
 ) -> MagicMock:
     """Build a minimal mock for a urllib response used as a context manager."""
+
     response = MagicMock()
     response.getcode.return_value = code
     response.reason = reason
@@ -180,11 +196,13 @@ def _build_response_mock(
         response.headers["Location"] = location
     if content_length is not None:
         response.headers["Content-Length"] = content_length
+
     response.read = BytesIO(body).read
 
     # Context manager plumbing
     response.__enter__.return_value = response
     response.__exit__.return_value = False
+
     return response
 
 
@@ -226,6 +244,7 @@ class TestFetchRedirectLocationHappyPaths:
 
     def test_urllib_httperror_with_redirect_code_returns_location(self):
         """urllib sometimes raises HTTPError for 3xx even with NoRedirectHandler."""
+
         error = urllib_error(301, "Moved Permanently", Location="https://example.com/new")
 
         with patch("django_tailwind_cli.utils.http.build_opener") as mock_build_opener:
@@ -267,8 +286,10 @@ class TestDownloadWithProgressHappyPath:
         # Parent directory auto-created
         assert filepath.parent.exists()
         assert filepath.read_bytes() == body
+
         # Progress callback invoked for each chunk (at least 3 for 20000 bytes / 8192)
         assert len(progress_events) >= 3
+
         # Final event reports full size and 100%
         assert progress_events[-1][0] == len(body)
         assert progress_events[-1][1] == len(body)
@@ -323,6 +344,7 @@ class TestDownloadWithProgressErrorBranches:
 
     def test_generic_urlerror_raises_request_error(self, tmp_path: Path):
         """URLError with a non-timeout, non-connection reason."""
+
         filepath = tmp_path / "test.bin"
 
         with patch(
@@ -405,21 +427,25 @@ class TestExceptionClasses:
 
     def test_request_error_is_base_exception(self):
         """Test that RequestError is the base exception."""
+
         with pytest.raises(http.RequestError):
             raise http.RequestError("test error")
 
     def test_http_error_inherits_from_request_error(self):
         """Test HTTPError inheritance."""
+
         with pytest.raises(http.RequestError):
             raise http.HTTPError("http error")
 
     def test_network_connection_error_inherits_from_request_error(self):
         """Test NetworkConnectionError inheritance."""
+
         with pytest.raises(http.RequestError):
             raise http.NetworkConnectionError("connection error")
 
     def test_request_timeout_error_inherits_from_request_error(self):
         """Test RequestTimeoutError inheritance."""
+
         with pytest.raises(http.RequestError):
             raise http.RequestTimeoutError("timeout error")
 
@@ -478,6 +504,7 @@ class TestAtomicDownloads:
         filepath = tmp_path / "tailwindcss"
         if existing:
             install_fake_cli(filepath, content=b"working binary")
+
         before_mode = filepath.stat().st_mode if existing else None
         response = _build_response_mock(content_length="10")
         endings = {"timeout": TimeoutError("connection lost"), "short": b"", "interrupt": KeyboardInterrupt()}
@@ -493,15 +520,18 @@ class TestAtomicDownloads:
             assert filepath.stat().st_mode == before_mode
         else:
             assert not filepath.exists()
+
         assert set(tmp_path.iterdir()) == ({filepath} if existing else set())
 
     @pytest.mark.parametrize("content_length", ["0", "2", "10"])
     def test_content_length_must_match_bytes_received(self, tmp_path: Path, content_length: str):
         filepath = tmp_path / "tailwindcss"
         response = _build_response_mock(content_length=content_length, body=b"data")
+
         with patch("django_tailwind_cli.utils.http.urlopen", return_value=response):
             with pytest.raises(http.RequestError, match="Content-Length mismatch"):
                 http.download_with_progress("https://example.com/cli", filepath)
+
         assert list(tmp_path.iterdir()) == []
 
     @pytest.mark.parametrize("existing", [False, True])
@@ -509,6 +539,7 @@ class TestAtomicDownloads:
         filepath = tmp_path / "tailwindcss"
         if existing:
             install_fake_cli(filepath, content=b"working binary")
+
         body = b"A" * 20000
         response = _build_response_mock(content_length=str(len(body)), body=body)
         progress_events: list[int] = []
@@ -533,6 +564,7 @@ class TestAtomicDownloads:
         filepath = install_fake_cli(tmp_path / "tailwindcss", content=b"working binary")
         before_mode = filepath.stat().st_mode
         response = _build_response_mock(content_length="4", body=b"data")
+
         with (
             patch("django_tailwind_cli.utils.http.urlopen", return_value=response),
             patch.object(Path, "replace", side_effect=PermissionError("replacement denied")),
@@ -548,14 +580,17 @@ class TestAtomicDownloads:
         filepath = install_fake_cli(tmp_path / "tailwindcss", content=b"working binary")
         before_mode = filepath.stat().st_mode
         response = _build_response_mock(content_length="4", body=b"data")
+
         with (
             patch("django_tailwind_cli.utils.http.urlopen", return_value=response),
             patch.object(Path, "open") as open_file,
         ):
             writer = open_file.return_value.__enter__.return_value
             writer.write.side_effect = OSError(errno.ENOSPC, "No space left on device")
+
             with pytest.raises(http.RequestError, match="File error") as error:
                 http.download_with_progress("https://example.com/cli", filepath)
+
             assert isinstance(error.value.__cause__, OSError)
             assert error.value.__cause__.errno == errno.ENOSPC
             writer.write.assert_called_once_with(b"data")

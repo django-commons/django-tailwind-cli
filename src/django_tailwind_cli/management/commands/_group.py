@@ -63,6 +63,7 @@ def _keyword_names(param: click.Parameter) -> Iterator[tuple[str, bool]]:
     commands take both, and django-click's ``stealth_options`` derives names from ``opts`` only, so
     the negative half of every such flag goes missing.
     """
+
     if param.name:
         yield param.name, False
     for opt in param.secondary_opts:
@@ -71,6 +72,7 @@ def _keyword_names(param: click.Parameter) -> Iterator[tuple[str, bool]]:
 
 def _as_argv(param: click.Parameter, value: Any) -> list[str]:
     """Spell one option the way click's parser expects to read it."""
+
     if isinstance(param, click.Argument) or param.multiple or param.nargs != 1:
         # Django's call_command spreads these into argv; this does not, and a wrong spelling would
         # reach the command as a plausible-looking value. Refuse loudly instead — no option in this
@@ -93,16 +95,19 @@ def keyword_argv(params: Sequence[click.Parameter], kwargs: dict[str, Any]) -> l
     effect lives in a parse callback — colour, verbosity, ``--traceback`` — is quietly inert. Argv
     lets click's own callbacks do their job, and needs no list of which options those are.
     """
+
     argv: list[str] = []
     for param in params:
         for name, negated in _keyword_names(param):
             if name not in kwargs:
                 continue
+
             value = kwargs.pop(name)
             # `no_color=False` is Django's default rather than a request to force colour on, so a
             # falsy negative spelling means nothing was asked for.
             argv.extend([] if negated and not value else _as_argv(param, not value if negated else value))
             break
+
     return argv
 
 
@@ -161,6 +166,7 @@ class TailwindGroup(GroupAdapter):
         that passed the guard and then had nowhere to go would be dropped in silence, which is the
         failure the guard exists to prevent.
         """
+
         return ["stdout", "stderr", *self._routable_names(self.params), *self._subcommand_names()]
 
     def _routable_names(self, params: Sequence[click.Parameter]) -> set[str]:
@@ -171,9 +177,11 @@ class TailwindGroup(GroupAdapter):
 
     def execute(self, *args: Any, **kwargs: Any) -> Any:
         """Entry point for ``call_command``; ``run_from_argv`` does not come through here."""
+
         # Django defaults skip_checks to True for call_command, and django-click drops the key
         # before we could read it downstream.
         skip_checks = bool(kwargs.pop("skip_checks", True))
+
         # django-click's stand-in argument parser echoes the positional arguments back as a keyword;
         # they are already in `args`.
         kwargs.pop("args", None)
@@ -182,12 +190,14 @@ class TailwindGroup(GroupAdapter):
 
         positional = [str(a) for a in args]
         argv = [*keyword_argv(self.params, kwargs), *positional]
+
         # Only the positional arguments: the routed group options are already in argv, and one
         # whose *value* happens to be a command name — `settings="config"` is not exotic — would
         # otherwise win and send the caller's options to a command they never named.
         command = next((self.commands[arg] for arg in positional if arg in self.commands), None)
         if command is not None:
             argv.extend(keyword_argv(command.params, kwargs))
+
         self._refuse_leftovers(command, kwargs)
 
         tokens = (_skip_checks.set(skip_checks), _in_call_command.set(True))
@@ -211,11 +221,14 @@ class TailwindGroup(GroupAdapter):
 
     def _refuse_leftovers(self, command: click.Command | None, kwargs: dict[str, Any]) -> None:
         """Anything still here belongs to a *different* subcommand, or to none at all."""
+
         if not kwargs:
             return
+
         unknown = ", ".join(sorted(kwargs))
         if command is None:
             raise TypeError(f"Unknown option(s) for the tailwind command: {unknown}.")
+
         valid = ", ".join(sorted(self._routable_names(command.params)))
         raise TypeError(f"Unknown option(s) for the {command.name} subcommand: {unknown}. Valid options are: {valid}.")
 
@@ -226,6 +239,7 @@ class TailwindGroup(GroupAdapter):
         scope of its own, and a process that runs the command twice — a test suite, most obviously
         — would otherwise carry the first run's choice into the second.
         """
+
         token = _skip_checks.set(False)
         try:
             super().run_from_argv(argv)
@@ -266,6 +280,7 @@ class group(GroupRegistrator):  # noqa: N801  (matches djclick's own lowercase d
 
     def __call__(self, func: Callable[..., Any]) -> TailwindGroup:
         """Annotated only to say what django-click already returns."""
+
         return super().__call__(func)
 
 
@@ -280,6 +295,7 @@ def run_system_checks() -> None:
     which subclasses ``CommandError`` — lands inside django-click's error rendering and prints one
     red line rather than a raw traceback.
     """
+
     if _skip_checks.get():
         return
 
