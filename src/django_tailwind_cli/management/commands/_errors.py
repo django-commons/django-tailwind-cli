@@ -70,6 +70,7 @@ def handle_command_errors(func: Callable[..., Any]) -> Callable[..., Any]:
 
 def suggest_command_error_solutions(error_msg: str) -> None:
     """Provide actionable suggestions for command errors."""
+
     error_msg_lower = error_msg.lower()
 
     if "staticfiles_dirs" in error_msg_lower:
@@ -98,6 +99,7 @@ def suggest_command_error_solutions(error_msg: str) -> None:
 
 def suggest_file_error_solutions(error_msg: str) -> None:
     """Provide actionable suggestions for file not found errors."""
+
     click.secho("\n💡 Suggestions:", fg="yellow", err=True)
 
     if "tailwindcss" in error_msg.lower():
@@ -118,6 +120,7 @@ def suggest_file_error_solutions(error_msg: str) -> None:
 
 def suggest_permission_error_solutions(_error_msg: str) -> None:
     """Provide actionable suggestions for permission errors."""
+
     click.secho("\n💡 Solutions:", fg="yellow", err=True)
     click.secho("   • Check file/directory permissions:", fg="blue", err=True)
     click.secho("     chmod 755 .django_tailwind_cli/", fg="green", err=True)
@@ -128,6 +131,7 @@ def suggest_permission_error_solutions(_error_msg: str) -> None:
 
 def suggest_general_error_solutions(error_msg: str) -> None:
     """Provide general troubleshooting suggestions."""
+
     error_msg_lower = error_msg.lower()
 
     click.secho("\n💡 Troubleshooting steps:", fg="yellow", err=True)

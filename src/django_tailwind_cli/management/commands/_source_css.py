@@ -33,6 +33,7 @@ def _should_recreate_file(file_path: Path, content: str) -> bool:
     Returns:
         True if file should be recreated, False if it's up to date.
     """
+
     if not file_path.exists():
         return True
 
@@ -63,16 +64,19 @@ def _get_site_packages_paths() -> list[Path]:
     paths: set[Path] = set()
     for p in site.getsitepackages():
         paths.add(Path(p).resolve())
+
     try:
         user_site = site.getusersitepackages()
         if user_site:
             paths.add(Path(user_site).resolve())
     except AttributeError:  # pragma: no cover - defensive
         pass
+
     for key in ("purelib", "platlib"):
         p = sysconfig.get_paths().get(key)
         if p:
             paths.add(Path(p).resolve())
+
     return sorted(paths)
 
 
@@ -110,6 +114,7 @@ def build_source_css_content(
     the official CLI. A ``daisy_ui_plugin_dir`` implies daisyUI.
     Appends one ``@source`` directive per discovered external Django app base dir.
     """
+
     lines = ['@import "tailwindcss";']
     if daisy_ui_plugin_dir is not None:
         lines.extend(daisy_ui_directives(daisy_ui_plugin_dir))
@@ -153,6 +158,7 @@ def _looks_auto_generated(content: str) -> bool:
     Position matters for one line type. We only ever write ``@source`` below the auto-generated
     comment, so one above it is the user widening template discovery by hand.
     """
+
     below_auto_source_comment = False
     for line in content.splitlines():
         if line == AUTO_SOURCE_COMMENT:
@@ -162,6 +168,7 @@ def _looks_auto_generated(content: str) -> bool:
                 return False
         elif not _GENERATED_LINE.match(line):
             return False
+
     return True
 
 
@@ -172,6 +179,7 @@ def _preserve_hand_edits(src_css: Path) -> None:
     Keeping a copy makes that recoverable instead of merely announced. The backup lives in the
     managed directory, which carries its own ``.gitignore``.
     """
+
     backup = src_css.with_suffix(".css.bak")
     backup.write_bytes(src_css.read_bytes())
 
@@ -200,6 +208,7 @@ def ensure_source_css(*, verbose: bool = False) -> set[Path]:
 
     Returns the paths it wrote.
     """
+
     c = get_config()
 
     if verbose:
@@ -240,6 +249,7 @@ def _ensure_one_source_css(src_css: Path, content: str, *, manages_the_file: boo
     `manages_the_file` is False for a path the user configured — we create it once and never touch
     it again, because from then on it is theirs. Returns whether the file was written.
     """
+
     if manages_the_file:
         should_create = _should_recreate_file(src_css, content)
         existing_msg = "exists with different content" if src_css.exists() else "does not exist"

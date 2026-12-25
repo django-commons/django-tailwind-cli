@@ -34,6 +34,7 @@ def fail_on_network_access(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     `socket.create_connection`, which resolves even an IP literal — but a raw
     `socket.connect()` to an address would slip past.
     """
+
     attempts: list[str] = []
 
     def record(host: Any, port: Any, *args: Any, **kwargs: Any) -> Any:
@@ -56,6 +57,7 @@ def version_cache_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     handling used to delete and overwrite that shared file, which is the same
     file a developer's own `manage.py tailwind` reads.
     """
+
     cache_path = tmp_path / "version_cache.txt"
     monkeypatch.setattr("django_tailwind_cli.config._get_cache_path", lambda: cache_path)
     return cache_path
@@ -69,6 +71,7 @@ def reset_binary_version_cache() -> Iterator[None]:
     anything built on ``fake_project_settings`` — would otherwise read the previous test's answer,
     which makes failures depend on execution order.
     """
+
     from django_tailwind_cli.config import detect_binary_version
 
     detect_binary_version.cache_clear()
@@ -83,6 +86,7 @@ def reset_release_lookup_cache() -> Iterator[None]:
     ``_fetch_latest_version`` and ``_fetch_newest_in_line`` are process-global ``functools.cache``s.
     A test that patches a lookup would otherwise read the answer an earlier test's patch gave.
     """
+
     from django_tailwind_cli.config import _fetch_latest_version, _fetch_newest_in_line
 
     _fetch_latest_version.cache_clear()
@@ -99,8 +103,10 @@ def patch_version_lookup(request: pytest.FixtureRequest, mocker: MockerFixture) 
     Modules that need a different answer patch this again; a later patch wins.
     Tests of the lookup itself opt out with the `unpatched_http` marker.
     """
+
     if "unpatched_http" in request.keywords:
         return
+
     mocker.patch(
         "django_tailwind_cli.utils.http.fetch_redirect_location",
         side_effect=answer_release_lookup(tailwind=LATEST_TAILWIND_VERSION, daisy_ui=LATEST_DAISY_UI_VERSION),
@@ -109,6 +115,7 @@ def patch_version_lookup(request: pytest.FixtureRequest, mocker: MockerFixture) 
 
 def call_directly(func: Any, *args: Any, **kwargs: Any) -> Any:
     """Call ``func`` instead of handing it to Django's autoreloader."""
+
     return func(*args, **kwargs)
 
 
@@ -121,6 +128,7 @@ def bypass_autoreload(mocker: MockerFixture) -> None:
 
     Opt in with ``@pytest.mark.usefixtures("bypass_autoreload")``.
     """
+
     mocker.patch("django.utils.autoreload.run_with_reloader", side_effect=call_directly)
 
 
@@ -133,6 +141,7 @@ def fake_project_settings(settings: Any) -> None:
 
     Opt in with ``@pytest.mark.usefixtures("fake_project_settings")``.
     """
+
     settings.BASE_DIR = Path("/home/user/project")
     settings.STATICFILES_DIRS = (settings.BASE_DIR / "assets",)
 
@@ -148,6 +157,7 @@ def tmp_project(settings: Any, tmp_path: Path) -> Path:
 
     Returns the project root.
     """
+
     settings.BASE_DIR = tmp_path
     settings.STATICFILES_DIRS = (tmp_path / "assets",)
     settings.TAILWIND_CLI_PATH = tmp_path / "tailwindcss"
@@ -162,6 +172,7 @@ def tmp_project_with_cli(tmp_project: Path, settings: Any) -> Path:
     For tests about what a command does once the CLI is there, not about getting it there.
     Returns the binary's path.
     """
+
     return install_fake_cli(settings.TAILWIND_CLI_PATH)
 
 
@@ -171,6 +182,7 @@ def _tree_state(root: Path) -> dict[str, bytes]:
     Source files are skipped: the leak this guards against is build output, and a test that
     rewrote a test module would have bigger problems than this fixture.
     """
+
     return {
         str(p.relative_to(root)): hashlib.blake2b(p.read_bytes(), digest_size=8).digest()
         for p in root.rglob("*")
@@ -192,6 +204,7 @@ def no_writes_into_the_checkout() -> Iterator[None]:
     — so `git status` says nothing either. That is why nothing caught it, and why this looks at
     content rather than at git.
     """
+
     root = Path(__file__).parent
     before = _tree_state(root)
     yield
@@ -213,12 +226,15 @@ def tmp_project_with_css_map(tmp_project: Path, settings: Any, mocker: MockerFix
     Writes both source files, and sets the spawn stagger between watchers to 0 so tests with real
     watcher processes do not wait for it. Returns the project root.
     """
+
     for name in ("TAILWIND_CLI_SRC_CSS", "TAILWIND_CLI_DIST_CSS"):
         if hasattr(settings, name):
             delattr(settings, name)
+
     settings.TAILWIND_CLI_CSS_MAP = [("admin.css", "admin.output.css"), ("web.css", "web.output.css")]
     for src in ("admin.css", "web.css"):
         (tmp_project / src).write_text('@import "tailwindcss";')
+
     mocker.patch("django_tailwind_cli.management.commands._process._WATCH_SPAWN_STAGGER_S", 0)
     return tmp_project
 
@@ -229,6 +245,7 @@ def stub_watch_popen(mocker: MockerFixture) -> MagicMock:
 
     The watch manager then returns at once and starts no stderr drain thread.
     """
+
     process = Mock(returncode=0, stderr=None)
     process.poll.return_value = 0
     return mocker.patch("subprocess.Popen", return_value=process)
@@ -241,6 +258,7 @@ def stdin_from_dev_null() -> Iterator[None]:
     pytest's default fd capture does the same. Under ``-s``, fd 0 is the terminal instead.
     This fixture makes the test independent of the capture mode.
     """
+
     saved = os.dup(0)
     devnull = os.open(os.devnull, os.O_RDONLY)
     os.dup2(devnull, 0)
@@ -261,12 +279,14 @@ def stub_subprocess_run(mocker: MockerFixture) -> MagicMock:
     are left as they are — several of them are `detect_binary_version` tests that parse stdout,
     and converting the rest changes what they observe for no gain.
     """
+
     return mocker.patch("subprocess.run", return_value=Mock(returncode=0, stdout="", stderr=""))
 
 
 @pytest.fixture
 def django_extensions_installed(mocker: MockerFixture) -> None:
     """`django_extensions` in INSTALLED_APPS and `werkzeug` importable, so runserver_plus can run."""
+
     from django.apps import apps
 
     mocker.patch.object(apps, "is_installed", side_effect=lambda name: name == "django_extensions")

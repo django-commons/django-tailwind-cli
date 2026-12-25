@@ -33,6 +33,7 @@ def run_watch_loop(*, verbose: bool = False) -> None:
     from a clean slate every time — including a fresh get_config() call
     that picks up any INSTALLED_APPS or settings changes.
     """
+
     config = get_config()
 
     if verbose:
@@ -54,8 +55,10 @@ def run_watch_loop(*, verbose: bool = False) -> None:
 
 def setup_tailwind_environment(*, verbose: bool = False) -> None:
     """Put everything `build` and `watch` need in place: the binary, the source CSS, the gitignore."""
+
     if verbose:
         click.secho("⚙️  Setting up Tailwind environment...", fg="cyan")
+
     ensure_cli_binary(verbose=verbose)
     ensure_daisy_ui_plugin()
     ensure_source_css(verbose=verbose)
@@ -82,6 +85,7 @@ def execute_tailwind_command(
         continue afterwards — the setup guide — need to know the difference; the ones that end
         here can ignore it.
     """
+
     try:
         if verbose:
             click.secho(f"🚀 Executing: {' '.join(cmd)}", fg="cyan")

@@ -25,6 +25,7 @@ class Command(BaseCommand):
             os.execv(sys.executable, [sys.executable, "-c", _EXEC_SCRIPT, *args])
         if options["ignore_sigterm"]:
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
         self.stdout.write(f"fake_devserver ready (pid {os.getpid()}): {' '.join(args)}")
         self.stdout.flush()
         while True:

@@ -89,31 +89,37 @@ class Config:
     @property
     def daisy_ui_plugin_files(self) -> dict[str, Path]:
         """Return the daisyUI bundles by name, or nothing outside plugin mode."""
+
         if self.daisy_ui_plugin_dir is None:
             return {}
         return {name: self.daisy_ui_plugin_dir / name for name in DAISY_UI_PLUGIN_NAMES}
 
     def daisy_ui_download_url(self, name: str) -> str:
         """Return the release download URL of one daisyUI plugin file."""
+
         return f"https://github.com/{DAISY_UI_REPO}/releases/download/v{self.daisy_ui_version_str}/{name}"
 
     @property
     def src_css(self) -> Path:
         """Return first source CSS path for backward compatibility."""
+
         return self.css_entries[0].src_css if self.css_entries else Path()
 
     @property
     def dist_css(self) -> Path:
         """Return first dist CSS path for backward compatibility."""
+
         return self.css_entries[0].dist_css if self.css_entries else Path()
 
     @property
     def dist_css_base(self) -> str:
         """Return first dist CSS base for backward compatibility."""
+
         return self.css_entries[0].dist_css_base if self.css_entries else ""
 
     def get_watch_cmd(self, entry: CSSEntry) -> list[str]:
         """Generate watch command for a specific CSS entry."""
+
         return [
             str(self.cli_path),
             "--input",
@@ -125,6 +131,7 @@ class Config:
 
     def get_build_cmd(self, entry: CSSEntry, *, minify: bool = True) -> list[str]:
         """Generate build command for a specific CSS entry."""
+
         cmd = [
             str(self.cli_path),
             "--input",
@@ -134,16 +141,19 @@ class Config:
         ]
         if minify:
             cmd.append("--minify")
+
         return cmd
 
     @property
     def watch_cmd(self) -> list[str]:
         """Return watch command for first entry (backward compatibility)."""
+
         return self.get_watch_cmd(self.css_entries[0])
 
     @property
     def build_cmd(self) -> list[str]:
         """Return build command for first entry (backward compatibility)."""
+
         return self.get_build_cmd(self.css_entries[0])
 
 
@@ -169,6 +179,7 @@ def _validate_required_settings() -> None:
     Raises:
         ValueError: If required settings are missing or invalid.
     """
+
     asset_name = getattr(settings, "TAILWIND_CLI_ASSET_NAME", None)
     if asset_name is not None and not asset_name:
         raise ConfigurationError(
@@ -192,6 +203,7 @@ def _validate_system_binary_settings() -> None:
     Raises:
         ValueError: If configuration is inconsistent or invalid.
     """
+
     use_system_binary = getattr(settings, "TAILWIND_CLI_USE_SYSTEM_BINARY", False)
     binary_name = getattr(settings, "TAILWIND_CLI_SYSTEM_BINARY_NAME", None)
 
@@ -215,6 +227,7 @@ def _validate_css_settings() -> None:
     Raises:
         ValueError: If CSS settings are missing, invalid or contradictory.
     """
+
     if settings.STATICFILES_DIRS is None or len(settings.STATICFILES_DIRS) == 0:
         raise ConfigurationError(
             "STATICFILES_DIRS is empty. Please add a path to your static files. "
@@ -252,6 +265,7 @@ def _validate_css_settings() -> None:
                 raise ConfigurationError(
                     f"TAILWIND_CLI_CSS_MAP entry {i} must be a (source, destination) pair, got {entry!r}."
                 )
+
             src: str = str(entry[0])
             dist: str = str(entry[1])
             if not src or not dist:
@@ -283,11 +297,13 @@ def get_server_command() -> str | None:
     This is not part of `Config`: `get_config()` can look up the latest release, and
     `tailwind runserver` needs no version to start its subprocesses.
     """
+
     return getattr(settings, "TAILWIND_CLI_SERVER_COMMAND", None)
 
 
 def get_platform_info() -> PlatformInfo:
     """Return OS and architecture names in the Tailwind release asset format."""
+
     system = platform.system().lower()
     system = "macos" if system == "darwin" else system
 
@@ -304,6 +320,7 @@ def get_platform_info() -> PlatformInfo:
 
 def _get_cache_path() -> Path:
     """Return the version cache path, creating its parent directory if needed."""
+
     cache_dir = Path(tempfile.gettempdir()) / ".django-tailwind-cli"
     cache_dir.mkdir(exist_ok=True)
     return cache_dir / "version_cache.txt"
@@ -315,6 +332,7 @@ def _read_cache_records() -> dict[str, tuple[str, str]]:
     The file holds one three-line record per repository: repository, version, timestamp.
     Records are read in order. A malformed one ends the read, so it cannot shift the records after it.
     """
+
     lines = [line.strip() for line in _get_cache_path().read_text().splitlines()]
     records: dict[str, tuple[str, str]] = {}
     for i in range(0, len(lines) - 2, 3):
@@ -325,16 +343,20 @@ def _read_cache_records() -> dict[str, tuple[str, str]]:
             break
         if not repo or not version_str:
             break
+
         records[repo] = (version_str, timestamp)
+
     return records
 
 
 def _load_cached_version(repo_url: str) -> VersionCache | None:
     """Return the repository's cached version if less than an hour old, otherwise None."""
+
     try:
         record = _read_cache_records().get(repo_url)
         if record is None:
             return None
+
         version_str, timestamp_str = record
         timestamp = float(timestamp_str)
         # Cache is valid for 1 hour
@@ -349,10 +371,12 @@ def _load_cached_version(repo_url: str) -> VersionCache | None:
 
 def _save_cached_version(repo_url: str, version_str: str) -> None:
     """Cache the repository version and timestamp next to other repositories; ignore write failures."""
+
     try:
         records = _read_cache_records()
     except (OSError, ValueError):
         records = {}
+
     records[repo_url] = (version_str, str(time.time()))
 
     try:
@@ -368,9 +392,11 @@ def _parse_configured_version(version_str: str, setting: str = "TAILWIND_CLI_VER
     semver raises a bare ValueError, which would reach the user as an unexpected error with a
     traceback rather than as the setting they need to correct.
     """
+
     allowed = "'latest' or a full version like '4.1.3'"
     if setting == "TAILWIND_CLI_VERSION":
         allowed = "'latest', a release line like '4' or '4.1', or a full version like '4.1.3'"
+
     try:
         return Version.parse(version_str)
     except (TypeError, ValueError) as e:
@@ -382,6 +408,7 @@ _RELEASE_LINE_PATTERN = re.compile(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?")
 
 def _parse_release_line(version_str: str) -> Version | None:
     """Return the first release of a line such as '4' or '4.1', or None for any other value."""
+
     # The setting is user input. An unquoted 4.1 is a float.
     if isinstance(version_str, str) and _RELEASE_LINE_PATTERN.fullmatch(version_str):
         return Version.parse(version_str, optional_minor_and_patch=True)
@@ -390,6 +417,7 @@ def _parse_release_line(version_str: str) -> Version | None:
 
 def _is_in_release_line(version: Version, line: str) -> bool:
     """Return True for a final release of the line: 4.1.3 is in '4' and '4.1', 4.10.0 only in '4'."""
+
     return version.prerelease is None and str(version).startswith(f"{line}.")
 
 
@@ -403,6 +431,7 @@ def _fetch_latest_version(repo_url: str, timeout: int) -> str | None:
     Only an actual lookup writes the file cache. A cached answer of this process may be old, and
     stamping it with the current time would make other processes trust it.
     """
+
     try:
         success, location = http.fetch_redirect_location(
             f"https://github.com/{repo_url}/releases/latest/", timeout=timeout
@@ -415,11 +444,13 @@ def _fetch_latest_version(repo_url: str, timeout: int) -> str | None:
     except (http.RequestError, ValueError):
         # A failed latest-release lookup must not prevent builds with the fallback version.
         pass
+
     return None
 
 
 def _latest_version(repo_url: str, fallback: str) -> tuple[str, Version]:
     """Return the repository's latest release from the cache or GitHub, else ``fallback``."""
+
     cached = _load_cached_version(repo_url)
     if cached:
         return cached.version_str, cached.version
@@ -435,6 +466,7 @@ def _release_line_cache_key(repo_url: str, asset_name: str, line: str) -> str:
 
     The newest version of a line depends on the published files, so the key names the file.
     """
+
     system, machine, _ = get_platform_info()
     return f"{repo_url}/{asset_name}-{system}-{machine}@{line}"
 
@@ -445,6 +477,7 @@ def _find_in_tags(repo_url: str, line: str, timeout: int) -> list[Version]:
     This is the first request of ``git ls-remote``. The GitHub API would name the releases themselves, but it
     allows only 60 anonymous requests per hour and IP address, which shared CI runners use up.
     """
+
     url = f"https://github.com/{repo_url}.git/info/refs?service=git-upload-pack"
     refs = http.get_content_sync(url, timeout=timeout).decode(errors="replace")
     if not refs.startswith("001e# service=git-upload-pack\n"):
@@ -458,6 +491,7 @@ def _find_in_tags(repo_url: str, line: str, timeout: int) -> list[Version]:
 
 def _cli_download_url(repo_url: str, asset_name: str, version_str: str) -> str:
     """Return the release download URL of the CLI binary for this platform."""
+
     system, machine, extension = get_platform_info()
     return f"https://github.com/{repo_url}/releases/download/v{version_str}/{asset_name}-{system}-{machine}{extension}"
 
@@ -474,8 +508,10 @@ def _fetch_newest_in_line(repo_url: str, asset_name: str, line: str, timeout: in
 
     Raises ConfigurationError if the repository has no release of the line.
     """
+
     try:
         versions = [str(version) for version in _find_in_tags(repo_url, line, timeout)]
+
         # GitHub redirects to an existing file and answers 404 for a missing one.
         published = (
             version
@@ -501,6 +537,7 @@ def _newest_in_line(repo_url: str, asset_name: str, line: str, first_release: Ve
     As with 'latest', a failed lookup does not stop the build. The fallback is FALLBACK_VERSION if it is in
     the line, else the line's first release. A warning names it, because it can be much older than the newest.
     """
+
     cached = _load_cached_version(_release_line_cache_key(repo_url, asset_name, line))
     if cached:
         return cached.version_str, cached.version
@@ -513,17 +550,20 @@ def _newest_in_line(repo_url: str, asset_name: str, line: str, first_release: Ve
     fallback = Version.parse(FALLBACK_VERSION)
     if not _is_in_release_line(fallback, line):
         fallback = first_release
+
     warnings.warn(
         f"Could not look up the newest {line}.x release of {repo_url}. Using {fallback} instead. "
         "Set TAILWIND_CLI_VERSION to a full version to build without the lookup.",
         UserWarning,
         stacklevel=2,
     )
+
     return str(fallback), fallback
 
 
 def _get_daisy_ui_source() -> str:
     """Return TAILWIND_CLI_DAISY_UI_SOURCE, rejecting unknown values."""
+
     source = getattr(settings, "TAILWIND_CLI_DAISY_UI_SOURCE", "plugin")
     if source not in DAISY_UI_SOURCES:
         raise ConfigurationError(
@@ -534,6 +574,7 @@ def _get_daisy_ui_source() -> str:
 
 def _uses_default_daisy_ui_source() -> bool:
     """Return True when daisyUI is enabled and TAILWIND_CLI_DAISY_UI_SOURCE is not set."""
+
     return bool(getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False)) and not hasattr(
         settings, "TAILWIND_CLI_DAISY_UI_SOURCE"
     )
@@ -541,6 +582,7 @@ def _uses_default_daisy_ui_source() -> bool:
 
 def _user_binary() -> Path | None:
     """Return the path of an executable that TAILWIND_CLI_PATH points at."""
+
     cli_path = getattr(settings, "TAILWIND_CLI_PATH", None)
     if not cli_path:
         return None
@@ -550,6 +592,7 @@ def _user_binary() -> Path | None:
 
 def _selected_binary() -> tuple[str, str] | None:
     """Return the setting that selects an existing CLI binary, and the file name of that binary."""
+
     if getattr(settings, "TAILWIND_CLI_USE_SYSTEM_BINARY", False):
         name = getattr(settings, "TAILWIND_CLI_SYSTEM_BINARY_NAME", None)
         return ("TAILWIND_CLI_SYSTEM_BINARY_NAME", Path(name).name) if name else None
@@ -559,12 +602,14 @@ def _selected_binary() -> tuple[str, str] | None:
 
 def _cli_extra_binary_setting() -> str | None:
     """Return the setting that selects a tailwind-cli-extra binary, recognized by its file name."""
+
     binary = _selected_binary()
     return binary[0] if binary and binary[1].startswith(CLI_EXTRA_NAME) else None
 
 
 def runs_cli_extra() -> bool:
     """Return True when the CLI is tailwind-cli-extra: by default, by TAILWIND_CLI_SRC_REPO or as a local binary."""
+
     return _cli_extra_binary_setting() is not None or _resolve_repository()[0] == CLI_EXTRA_REPO
 
 
@@ -574,6 +619,7 @@ def uses_own_build() -> bool:
     That is another repository, or a local binary whose name does not start with "tailwindcss".
     Such a build has its own version numbers and can bundle daisyUI.
     """
+
     if binary := _selected_binary():
         return not binary[1].startswith(OFFICIAL_CLI_NAME)
     return _resolve_repository()[0] not in (TAILWIND_REPO, CLI_EXTRA_REPO)
@@ -581,6 +627,7 @@ def uses_own_build() -> bool:
 
 def _cli_extra_leftover_setting() -> str | None:
     """Return the name of a setting that still selects tailwind-cli-extra under the default daisyUI source."""
+
     if not _uses_default_daisy_ui_source():
         return None
     if binary_setting := _cli_extra_binary_setting():
@@ -591,6 +638,7 @@ def _cli_extra_leftover_setting() -> str | None:
         return None
     if getattr(settings, "TAILWIND_CLI_ASSET_NAME", None) == CLI_EXTRA_NAME:
         return "TAILWIND_CLI_ASSET_NAME"
+
     version_str = getattr(settings, "TAILWIND_CLI_VERSION", "latest")
     try:
         if (_parse_release_line(version_str) or Version.parse(version_str)).major < 4:
@@ -598,6 +646,7 @@ def _cli_extra_leftover_setting() -> str | None:
     except (TypeError, ValueError):
         # "latest", or a malformed version that get_version() reports.
         pass
+
     return None
 
 
@@ -607,9 +656,11 @@ def cli_extra_leftover() -> tuple[str, str] | None:
     Up to 4.11 the default daisyUI source was "extra". Such a setting now fails with an unrelated
     message, or keeps tailwind-cli-extra in use without a warning. An own build passes.
     """
+
     name = _cli_extra_leftover_setting()
     if name is None:
         return None
+
     return (
         f"{name} = {str(getattr(settings, name))!r} belongs to tailwind-cli-extra. {DAISY_UI_DEFAULT_CHANGED}",
         f"Remove or update {name} to use the official Tailwind CLI. {KEEP_CLI_EXTRA_HINT}",
@@ -618,15 +669,18 @@ def cli_extra_leftover() -> tuple[str, str] | None:
 
 def uses_cli_extra() -> bool:
     """Return True when daisyUI comes bundled in tailwind-cli-extra."""
+
     return bool(getattr(settings, "TAILWIND_CLI_USE_DAISY_UI", False)) and _get_daisy_ui_source() == "extra"
 
 
 def _resolve_repository() -> tuple[str, str]:
     """Return the CLI repository and asset name: the settings, else the DaisyUI-aware defaults."""
+
     if uses_cli_extra():
         default_repo, default_asset = CLI_EXTRA_REPO, CLI_EXTRA_NAME
     else:
         default_repo, default_asset = TAILWIND_REPO, OFFICIAL_CLI_NAME
+
     return (
         getattr(settings, "TAILWIND_CLI_SRC_REPO", default_repo),
         getattr(settings, "TAILWIND_CLI_ASSET_NAME", default_asset),
@@ -642,6 +696,7 @@ def get_version() -> tuple[str, Version]:
     a release and an empty repository raise ConfigurationError; versions below 4 are rejected unless
     the CLI is an own build.
     """
+
     version_str = getattr(settings, "TAILWIND_CLI_VERSION", "latest")
     repo_url, asset_name = _resolve_repository()
     if not repo_url:
@@ -656,6 +711,7 @@ def get_version() -> tuple[str, Version]:
         raise ConfigurationError(
             "Tailwind CSS 3.x is not supported by this version. Use version 2.21.1 if you want to use Tailwind 3."
         )
+
     # Nothing is downloaded for a binary of the user; maybe_warn_version_mismatch() compares it with the line.
     if first_in_line and not (getattr(settings, "TAILWIND_CLI_USE_SYSTEM_BINARY", False) or _user_binary()):
         return _newest_in_line(repo_url, asset_name, version_str, first_in_line)
@@ -664,11 +720,13 @@ def get_version() -> tuple[str, Version]:
 
 def get_daisy_ui_version() -> str:
     """Return the configured daisyUI version, resolving 'latest' like TAILWIND_CLI_VERSION."""
+
     version_str = getattr(settings, "TAILWIND_CLI_DAISY_UI_VERSION", "latest")
     if version_str == "latest":
         # A failed lookup keeps the installed files instead of replacing them with the fallback version.
         fallback = installed_daisy_ui_version() or FALLBACK_DAISY_UI_VERSION
         return _latest_version(DAISY_UI_REPO, fallback)[0]
+
     _parse_configured_version(version_str, "TAILWIND_CLI_DAISY_UI_VERSION")
     return version_str
 
@@ -695,6 +753,7 @@ def detect_binary_version(cli_path: Path) -> Version | None:
     Returns:
         Parsed Version on success, None on any failure.
     """
+
     try:
         result = subprocess.run(
             [str(cli_path), "--help"],
@@ -731,6 +790,7 @@ def _resolve_system_binary(binary_name: str) -> Path:
     Raises:
         ValueError: If the binary cannot be found on PATH.
     """
+
     found = shutil.which(binary_name)
     if not found:
         raise ConfigurationError(
@@ -744,6 +804,7 @@ def _resolve_system_binary(binary_name: str) -> Path:
 
 def _get_system_binary_name(*, uses_cli_extra: bool) -> str:
     """Return the explicit binary name or the DaisyUI-aware default."""
+
     override = getattr(settings, "TAILWIND_CLI_SYSTEM_BINARY_NAME", None)
     if override:
         return override
@@ -752,6 +813,7 @@ def _get_system_binary_name(*, uses_cli_extra: bool) -> str:
 
 def _resolve_cli_path(platform_info: PlatformInfo, version_str: str, asset_name: str) -> tuple[Path, bool]:
     """Return the CLI path and whether the library manages the binary at that path."""
+
     if binary := _user_binary():
         # The user put an executable at this exact path; we use it as it is.
         return binary.resolve(), False
@@ -759,6 +821,7 @@ def _resolve_cli_path(platform_info: PlatformInfo, version_str: str, asset_name:
     cli_path = Path(getattr(settings, "TAILWIND_CLI_PATH", None) or MANAGED_DIR)
     if not cli_path.is_absolute():
         cli_path = Path(settings.BASE_DIR) / cli_path
+
     return (
         cli_path.expanduser()
         / f"{asset_name}-{platform_info.system}-{platform_info.machine}-{version_str}{platform_info.extension}"
@@ -772,6 +835,7 @@ def _absolute(path: Path) -> Path:
     ``STATICFILES_DIRS`` entry, and collapses ``..`` segments. Unlike ``Path.resolve()`` this costs
     no syscalls, so it is safe on the render path.
     """
+
     return Path(os.path.abspath(path))
 
 
@@ -784,6 +848,7 @@ def _staticfiles_dir_path(entry: str | tuple[str, str] | list[str] | Path) -> Pa
     The path is returned as configured — relative stays relative, because ``dist_css`` is built
     from it and is handed to the Tailwind CLI as ``--output``.
     """
+
     if isinstance(entry, (list, tuple)):
         entry = entry[1]
     return Path(entry)
@@ -791,6 +856,7 @@ def _staticfiles_dir_path(entry: str | tuple[str, str] | list[str] | Path) -> Pa
 
 def _get_staticfile_path() -> str:
     """Return the filesystem path of the first STATICFILES_DIRS entry as a string."""
+
     return str(_staticfiles_dir_path(settings.STATICFILES_DIRS[0]))
 
 
@@ -800,6 +866,7 @@ def _resolve_src_css(src: str | Path) -> Path:
     A leading ``~`` is a home directory, as it already is for ``TAILWIND_CLI_PATH``. Everything
     still relative afterwards is resolved against ``BASE_DIR``.
     """
+
     src_path = Path(src).expanduser()
     if not src_path.is_absolute():
         src_path = Path(settings.BASE_DIR) / src_path
@@ -812,6 +879,7 @@ def _resolve_css_paths() -> tuple[list[CSSEntry], bool]:
     CSS_MAP entries and an explicit SRC_CSS belong to the user. Only the default
     single-file source may be overwritten. An empty destination raises ConfigurationError.
     """
+
     staticfile_path = _get_staticfile_path()
 
     css_map_raw = getattr(settings, "TAILWIND_CLI_CSS_MAP", None)
@@ -871,6 +939,7 @@ def get_css_entries() -> list[CSSEntry]:
     Uses the same CSS validation and path resolution as ``get_config()``. Template rendering
     needs these paths even when the Tailwind CLI is unavailable on the serving machine.
     """
+
     _validate_css_settings()
     entries, _ = _resolve_css_paths()
     return entries
@@ -882,6 +951,7 @@ def get_config() -> Config:
     May look up the latest release or search PATH, but does not execute the CLI.
     Raises ConfigurationError for missing, invalid or conflicting settings.
     """
+
     _validate_required_settings()
 
     if leftover := cli_extra_leftover():
@@ -906,8 +976,10 @@ def get_config() -> Config:
     if uses_system_binary:
         binary_name = _get_system_binary_name(uses_cli_extra=use_daisy_ui and daisy_ui_source == "extra")
         cli_path = _resolve_system_binary(binary_name)
+
         # System binary mode implies auto-download is off — we never downloaded it.
         automatic_download = False
+
         # Configuration resolution does not execute the binary; commands check its version
         # when they are about to use it.
         manages_cli_binary = False
@@ -953,11 +1025,13 @@ def managed_dir() -> Path:
 
     It holds the managed source CSS and, in plugin mode, daisyUI's bundles.
     """
+
     return Path(settings.BASE_DIR) / MANAGED_DIR
 
 
 def installed_daisy_ui_version() -> str | None:
     """Return the daisyUI version recorded by the last plugin download, if any."""
+
     try:
         return (managed_dir() / DAISY_UI_VERSION_MARKER).read_text().strip() or None
     except OSError:
@@ -970,10 +1044,12 @@ def daisy_ui_plugin_reference(css_dir: Path) -> str:
     A relative path keeps a committed source CSS working on other machines. Across Windows drives no
     relative path exists, and ``os.path.relpath`` raises ValueError.
     """
+
     try:
         reference = Path(os.path.relpath(managed_dir(), css_dir)).as_posix()
     except ValueError:
         return managed_dir().as_posix()
+
     # The CLI resolves ".django_tailwind_cli/..." as a package name, not as a path.
     return reference if reference.split("/")[0] in (".", "..") else f"./{reference}"
 
@@ -983,6 +1059,7 @@ def daisy_ui_directives(plugin_dir: str) -> tuple[str, str]:
 
     The bundles hold every daisyUI class name; scanning them would put all of them into the output.
     """
+
     return f'@source not "{plugin_dir}/daisyui{{,*}}.mjs";', f'@plugin "{plugin_dir}/daisyui.mjs";'
 
 
@@ -992,6 +1069,7 @@ def find_own_src_css() -> list[Path]:
     Raises:
         ValueError: If the configuration cannot be resolved at all.
     """
+
     _validate_required_settings()
     css_entries, managed = _resolve_css_paths()
     return [] if managed else [entry.src_css for entry in css_entries]
@@ -1010,6 +1088,7 @@ def find_src_css_in_static_dirs() -> list[tuple[Path, Path]]:
     Raises:
         ValueError: If the configuration cannot be resolved at all.
     """
+
     _validate_required_settings()
     css_entries, _ = _resolve_css_paths()
     static_dirs = [_absolute(_staticfiles_dir_path(entry)) for entry in settings.STATICFILES_DIRS]
@@ -1020,6 +1099,7 @@ def find_src_css_in_static_dirs() -> list[tuple[Path, Path]]:
         offending_dir = next((d for d in static_dirs if src_css.is_relative_to(d)), None)
         if offending_dir is not None:
             offenders.append((src_css, offending_dir))
+
     return offenders
 
 
@@ -1039,6 +1119,7 @@ def maybe_warn_version_mismatch(cli_path: Path, configured_version: str) -> None
         cli_path: Path to the binary.
         configured_version: Version string or release line as returned by get_version().
     """
+
     # When the user set VERSION='latest', they accepted whatever is installed.
     if getattr(settings, "TAILWIND_CLI_VERSION", "latest") == "latest":
         return

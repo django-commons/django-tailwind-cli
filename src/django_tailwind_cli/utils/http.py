@@ -38,22 +38,27 @@ class NoRedirectHandler(HTTPRedirectHandler):
 
     def http_error_302(self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage) -> IO[bytes]:  # noqa: ARG002
         """Handle 302 Found redirects."""
+
         return fp
 
     def http_error_301(self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage) -> IO[bytes]:  # noqa: ARG002
         """Handle 301 Moved Permanently redirects."""
+
         return fp
 
     def http_error_303(self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage) -> IO[bytes]:  # noqa: ARG002
         """Handle 303 See Other redirects."""
+
         return fp
 
     def http_error_307(self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage) -> IO[bytes]:  # noqa: ARG002
         """Handle 307 Temporary Redirect redirects."""
+
         return fp
 
     def http_error_308(self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage) -> IO[bytes]:  # noqa: ARG002
         """Handle 308 Permanent Redirect redirects."""
+
         return fp
 
 
@@ -70,6 +75,7 @@ def fetch_redirect_location(url: str, timeout: int = 10) -> tuple[bool, str | No
     Raises:
         RequestError: On network errors and any other HTTP error status
     """
+
     try:
         # Create opener with no redirect handler to capture redirect responses
         opener = build_opener(NoRedirectHandler)
@@ -127,11 +133,13 @@ def download_with_progress(
     Raises:
         RequestError: On network or HTTP errors
     """
+
     try:
         req = Request(url)
         req.add_header("User-Agent", "django-tailwind-cli")
 
         filepath.parent.mkdir(parents=True, exist_ok=True)
+
         # Keep the temporary file on the destination filesystem so replace is atomic.
         # The context also cleans up on transfer failures and KeyboardInterrupt.
         with TemporaryDirectory(prefix=".download-", dir=filepath.parent) as temporary_dir:
@@ -198,6 +206,7 @@ def get_content_sync(url: str, timeout: int = 30) -> bytes:
     Raises:
         RequestError: On network or HTTP errors
     """
+
     try:
         req = Request(url)
         req.add_header("User-Agent", "django-tailwind-cli")

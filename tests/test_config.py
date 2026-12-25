@@ -24,6 +24,7 @@ def pin_latest_release(mocker: MockerFixture):
     conftest already patches the lookup; this module needs a different answer, and a later patch
     wins.
     """
+
     mocker.patch(
         "django_tailwind_cli.utils.http.fetch_redirect_location",
         return_value=(True, "https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.1.3"),
@@ -60,6 +61,7 @@ def test_get_version(
         request_get.return_value = (False, None)
 
     r_version_str, r_version = get_version()
+
     assert r_version_str == expected_version_str
     assert r_version.major == version[0]
     assert r_version.minor == version[1]
@@ -78,6 +80,7 @@ def test_get_version_latest_without_proper_http_response(mocker: MockerFixture):
     request_get.return_value = (False, None)
 
     r_version_str, r_version = get_version()
+
     assert r_version_str == "4.1.3"
     assert r_version.major == 4
     assert r_version.minor == 1
@@ -96,6 +99,7 @@ def test_get_version_latest_without_redirect(mocker: MockerFixture):
     request_get.return_value = (True, None)
 
     r_version_str, r_version = get_version()
+
     assert r_version_str == "4.1.3"
     assert r_version.major == 4
     assert r_version.minor == 1
@@ -110,6 +114,7 @@ def test_get_version_with_official_repo_and_version_3(settings: Settings):
 
 def test_get_version_with_daisyui_enabled_latest(settings: Settings, mocker: MockerFixture):
     """Test that DaisyUI uses the correct repository and correctly parses version."""
+
     # Clear any existing cache
     from django_tailwind_cli.config import _get_cache_path
     from semver import Version
@@ -147,6 +152,7 @@ def test_get_version_with_daisyui_enabled_latest(settings: Settings, mocker: Moc
 
 def test_get_version_with_daisyui_fallback_when_network_fails(settings: Settings, mocker: MockerFixture):
     """Test fallback behavior when DaisyUI is enabled but network request fails."""
+
     # Clear any existing cache
     from django_tailwind_cli.config import _get_cache_path, FALLBACK_VERSION
     from semver import Version
@@ -181,6 +187,7 @@ def test_get_version_with_unofficial_repo_and_version_3(settings: Settings):
     settings.TAILWIND_CLI_SRC_REPO = "oliverandrich/my-tailwindcss-cli"
 
     r_version_str, r_version = get_version()
+
     assert r_version_str == "3.4.13"
     assert r_version.major == 3
     assert r_version.minor == 4
@@ -315,6 +322,7 @@ def test_cli_path_to_an_existing_file_that_is_not_executable(settings: Settings,
     exists". Better than handing subprocess something it cannot execute, but a chmod hint would
     be better still.
     """
+
     settings.TAILWIND_CLI_PATH = tmp_path / "tailwindcss"
     settings.TAILWIND_CLI_PATH.touch(mode=0o644, exist_ok=True)
 
@@ -428,6 +436,7 @@ def test_css_map_creates_multiple_entries(settings: Settings):
         ("admin.css", "admin.output.css"),
         ("web.css", "web.output.css"),
     ]
+
     c = get_config()
     assert len(c.css_entries) == 2
     assert c.css_entries[0].name == "admin"
@@ -441,6 +450,7 @@ def test_css_map_backward_compatibility_properties(settings: Settings):
         ("admin.css", "admin.output.css"),
         ("web.css", "web.output.css"),
     ]
+
     c = get_config()
     assert str(c.src_css).endswith("admin.css")
     assert str(c.dist_css).endswith("admin.output.css")
@@ -452,6 +462,7 @@ def test_css_map_get_build_cmd(settings: Settings):
         ("admin.css", "admin.output.css"),
         ("web.css", "web.output.css"),
     ]
+
     c = get_config()
     for entry in c.css_entries:
         cmd = c.get_build_cmd(entry)
@@ -476,6 +487,7 @@ def test_css_map_get_watch_cmd(settings: Settings):
         ("admin.css", "admin.output.css"),
         ("web.css", "web.output.css"),
     ]
+
     c = get_config()
     for entry in c.css_entries:
         cmd = c.get_watch_cmd(entry)
@@ -548,6 +560,7 @@ def test_css_map_rejects_a_duplicate_destination(first: str, second: str, settin
     The spellings below all name the same file once joined onto the static dir, so comparing the
     raw setting strings would let every case but the first one through.
     """
+
     settings.TAILWIND_CLI_CSS_MAP = [("admin.css", first), ("web.css", second)]
 
     with pytest.raises(ValueError, match="duplicate destination"):
@@ -577,6 +590,7 @@ def test_css_map_overwrite_default_config_false(settings: Settings):
 
 def test_system_binary_happy_path(settings: Settings, mocker: MockerFixture):
     """System binary resolved via shutil.which when USE_SYSTEM_BINARY is True."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     mocker.patch("shutil.which", return_value="/opt/homebrew/bin/tailwindcss")
     # Avoid real subprocess calls during version detection
@@ -592,6 +606,7 @@ def test_system_binary_happy_path(settings: Settings, mocker: MockerFixture):
 
 def test_system_binary_uses_shutil_which_with_default_name(settings: Settings, mocker: MockerFixture):
     """The default binary name is 'tailwindcss'."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     which_mock = mocker.patch("shutil.which", return_value="/usr/local/bin/tailwindcss")
     mocker.patch("django_tailwind_cli.config.detect_binary_version", return_value=None)
@@ -603,6 +618,7 @@ def test_system_binary_uses_shutil_which_with_default_name(settings: Settings, m
 
 def test_system_binary_custom_name(settings: Settings, mocker: MockerFixture):
     """TAILWIND_CLI_SYSTEM_BINARY_NAME overrides the lookup name."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = "tailwindcss-extra"
     which_mock = mocker.patch("shutil.which", return_value="/opt/homebrew/bin/tailwindcss-extra")
@@ -616,6 +632,7 @@ def test_system_binary_custom_name(settings: Settings, mocker: MockerFixture):
 
 def test_system_binary_daisyui_default_name(settings: Settings, mocker: MockerFixture):
     """When DaisyUI is enabled, the default system binary name is tailwindcss-extra."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     settings.TAILWIND_CLI_USE_DAISY_UI = True
     settings.TAILWIND_CLI_DAISY_UI_SOURCE = "extra"
@@ -629,6 +646,7 @@ def test_system_binary_daisyui_default_name(settings: Settings, mocker: MockerFi
 
 def test_system_binary_not_found(settings: Settings, mocker: MockerFixture):
     """A clear error is raised when the system binary cannot be located."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     mocker.patch("shutil.which", return_value=None)
 
@@ -638,6 +656,7 @@ def test_system_binary_not_found(settings: Settings, mocker: MockerFixture):
 
 def test_system_binary_not_found_error_mentions_binary_name(settings: Settings, mocker: MockerFixture):
     """The error message includes the binary name that was searched for."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = "tailwindcss-extra"
     mocker.patch("shutil.which", return_value=None)
@@ -648,6 +667,7 @@ def test_system_binary_not_found_error_mentions_binary_name(settings: Settings, 
 
 def test_system_binary_mutually_exclusive_with_cli_path(settings: Settings, mocker: MockerFixture, tmp_path: Path):
     """Combining TAILWIND_CLI_USE_SYSTEM_BINARY with TAILWIND_CLI_PATH raises."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     settings.TAILWIND_CLI_PATH = str(tmp_path / "tailwindcss")
     mocker.patch("shutil.which", return_value="/opt/homebrew/bin/tailwindcss")
@@ -661,6 +681,7 @@ def test_system_binary_mutually_exclusive_with_cli_path(settings: Settings, mock
 
 def test_system_binary_system_binary_name_without_flag_is_ignored(settings: Settings):
     """Setting TAILWIND_CLI_SYSTEM_BINARY_NAME alone does not enable system mode."""
+
     settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = "tailwindcss"
     c = get_config()
     assert c.uses_system_binary is False
@@ -670,6 +691,7 @@ def test_system_binary_system_binary_name_without_flag_is_ignored(settings: Sett
 
 def test_system_binary_empty_name_raises(settings: Settings):
     """An empty TAILWIND_CLI_SYSTEM_BINARY_NAME is rejected."""
+
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = ""
 
@@ -683,6 +705,7 @@ def test_get_config_never_reads_the_binary_version(settings: Settings, mocker: M
     The version comparison for a binary this library did not download lives on the command path;
     see the system-binary tests in test_management_commands.py.
     """
+
     settings.TAILWIND_CLI_VERSION = "4.1.3"
     settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
     mocker.patch("shutil.which", return_value="/opt/homebrew/bin/tailwindcss")
@@ -698,6 +721,7 @@ def test_get_config_never_reads_the_binary_version(settings: Settings, mocker: M
 
 def test_detect_binary_version_parses_help_output(mocker: MockerFixture, tmp_path: Path):
     """detect_binary_version parses the version from tailwindcss --help output."""
+
     from django_tailwind_cli.config import detect_binary_version
 
     binary = tmp_path / "tailwindcss"
@@ -721,6 +745,7 @@ def test_detect_binary_version_parses_help_output(mocker: MockerFixture, tmp_pat
 
 def test_detect_binary_version_handles_subprocess_failure(mocker: MockerFixture, tmp_path: Path):
     """detect_binary_version returns None when subprocess raises."""
+
     import subprocess
 
     from django_tailwind_cli.config import detect_binary_version
@@ -738,6 +763,7 @@ def test_detect_binary_version_handles_subprocess_failure(mocker: MockerFixture,
 
 def test_detect_binary_version_handles_timeout(mocker: MockerFixture, tmp_path: Path):
     """detect_binary_version returns None when subprocess times out."""
+
     import subprocess
 
     from django_tailwind_cli.config import detect_binary_version
@@ -755,6 +781,7 @@ def test_detect_binary_version_handles_timeout(mocker: MockerFixture, tmp_path: 
 
 def test_detect_binary_version_handles_unparseable_output(mocker: MockerFixture, tmp_path: Path):
     """detect_binary_version returns None when version pattern is missing."""
+
     from django_tailwind_cli.config import detect_binary_version
 
     binary = tmp_path / "tailwindcss-weird"
@@ -772,6 +799,7 @@ def test_detect_binary_version_handles_unparseable_output(mocker: MockerFixture,
 
 def test_detect_binary_version_handles_nonzero_exit(mocker: MockerFixture, tmp_path: Path):
     """detect_binary_version returns None when the subprocess exits non-zero."""
+
     from django_tailwind_cli.config import detect_binary_version
 
     binary = tmp_path / "tailwindcss-crash"
@@ -785,6 +813,7 @@ def test_detect_binary_version_handles_nonzero_exit(mocker: MockerFixture, tmp_p
 
 def test_detect_binary_version_handles_semver_parse_failure(mocker: MockerFixture, tmp_path: Path):
     """Defensive: if the regex matches but Version.parse raises, return None."""
+
     from django_tailwind_cli.config import detect_binary_version
 
     binary = tmp_path / "tailwindcss-badparse"
@@ -796,6 +825,7 @@ def test_detect_binary_version_handles_semver_parse_failure(mocker: MockerFixtur
         stdout="≈ tailwindcss v1.2.3\n",
         stderr="",
     )
+
     # Force semver.Version.parse to fail even though the regex matched.
     mocker.patch("django_tailwind_cli.config.Version.parse", side_effect=ValueError("simulated"))
 
@@ -807,6 +837,7 @@ def test_detect_binary_version_handles_semver_parse_failure(mocker: MockerFixtur
 
 def test_list_form_staticfiles_dirs_entry_is_unpacked(settings: Settings):
     """Django's FileSystemFinder accepts a prefixed entry as a list as well as a tuple."""
+
     settings.STATICFILES_DIRS = [["assets", str(settings.BASE_DIR / "assets")]]
 
     config = get_config()
@@ -819,6 +850,7 @@ def test_list_form_staticfiles_dirs_entry_is_unpacked(settings: Settings):
 
 def test_src_css_expands_a_leading_tilde(settings: Settings):
     """A tilde is a home directory, not a directory named '~' below BASE_DIR."""
+
     settings.TAILWIND_CLI_SRC_CSS = "~/styles/main.css"
 
     config = get_config()
@@ -828,6 +860,7 @@ def test_src_css_expands_a_leading_tilde(settings: Settings):
 
 def test_css_map_source_expands_a_leading_tilde(settings: Settings):
     """Multi-file mode resolves its sources the same way as single-file mode."""
+
     settings.TAILWIND_CLI_CSS_MAP = [("~/styles/admin.css", "admin.output.css")]
 
     config = get_config()
@@ -841,6 +874,7 @@ class TestDaisyUiPluginSource:
     @pytest.fixture(autouse=True)
     def answer_both_lookups(self, mocker: MockerFixture) -> MagicMock:
         """Answer the latest-release lookup per repository, as GitHub does."""
+
         return mocker.patch(
             "django_tailwind_cli.utils.http.fetch_redirect_location",
             side_effect=answer_release_lookup(tailwind="4.1.3", daisy_ui="5.8.2"),
@@ -966,6 +1000,7 @@ class TestSettingsLeftFromCliExtra:
     @pytest.mark.parametrize("asset_name", ["tailwindcss", "tailwindcss-extra", "my-tailwind"])
     def test_an_own_build_passes(self, settings: Settings, version: str, asset_name: str):
         """An own repository is a deliberate choice, with its own asset names and version numbers."""
+
         settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
         settings.TAILWIND_CLI_ASSET_NAME = asset_name
         settings.TAILWIND_CLI_VERSION = version
@@ -989,6 +1024,7 @@ class TestSettingsLeftFromCliExtra:
             mocker.patch("shutil.which", return_value=str(binary))
         else:
             settings.TAILWIND_CLI_PATH = str(binary)
+
         setattr(settings, name, value)
 
         assert get_config().cli_path.resolve() == binary.resolve()
@@ -1006,12 +1042,14 @@ class TestSettingsLeftFromCliExtra:
 
     def test_a_system_binary_name_without_system_binary_mode_passes(self, settings: Settings):
         """The name has no effect, so it does not stop a build."""
+
         settings.TAILWIND_CLI_SYSTEM_BINARY_NAME = "tailwindcss-extra"
 
         assert get_config().daisy_ui_source == "plugin"
 
     def test_a_cli_extra_binary_is_rejected(self, settings: Settings, tmp_path: Path):
         """The binary runs with the plugin as well, so nothing else would report it."""
+
         settings.TAILWIND_CLI_PATH = str(install_fake_cli(tmp_path / "tailwindcss-extra-macos-arm64"))
 
         with pytest.raises(ConfigurationError, match="TAILWIND_CLI_PATH = .*tailwindcss-extra-macos-arm64"):
@@ -1019,6 +1057,7 @@ class TestSettingsLeftFromCliExtra:
 
     def test_a_directory_named_after_cli_extra_passes(self, settings: Settings, tmp_path: Path):
         """The library downloads the official CLI into it."""
+
         settings.TAILWIND_CLI_PATH = str(tmp_path / "tailwindcss-extra")
         (tmp_path / "tailwindcss-extra").mkdir()
 
@@ -1045,6 +1084,7 @@ class TestSettingsLeftFromCliExtra:
 
     def test_a_missing_system_binary_names_the_changed_default(self, settings: Settings, mocker: MockerFixture):
         """Only tailwindcss-extra is installed, which was the default name up to 4.11."""
+
         settings.TAILWIND_CLI_USE_SYSTEM_BINARY = True
         mocker.patch("shutil.which", return_value=None)
 
@@ -1090,6 +1130,7 @@ class TestReleaseLookupCache:
         self, settings: Settings, version_cache_path: Path
     ):
         """Another process must not read an old answer as fresh."""
+
         settings.TAILWIND_CLI_VERSION = "latest"
         get_version()
         expired = "tailwindlabs/tailwindcss\n4.1.3\n0\n"
@@ -1145,6 +1186,7 @@ class TestReleaseLine:
 
     def test_a_backport_marked_as_latest_is_not_the_newest_release(self, settings: Settings, github: AnswerGitHub):
         """GitHub lets the maintainers mark any release as the latest one."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         github("4.1.20", "v4.1.20", "v4.3.5")
 
@@ -1156,6 +1198,7 @@ class TestReleaseLine:
         self, settings: Settings, github: AnswerGitHub, recwarn: pytest.WarningsRecorder
     ):
         """The Tailwind repository also has tags for single packages."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         github("@tailwindcss/vite@5.0.0", "v4.3.5")
 
@@ -1176,6 +1219,7 @@ class TestReleaseLine:
 
     def test_a_tag_without_files_is_skipped(self, settings: Settings, github: AnswerGitHub):
         """GitHub gets the tag of a release before its files."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         github("4.3.5", "v4.3.4", "v4.3.5", "v4.3.6", unpublished=("v4.3.6",))
 
@@ -1193,6 +1237,7 @@ class TestReleaseLine:
 
     def test_the_newest_version_stays_if_no_version_has_files(self, settings: Settings, github: AnswerGitHub):
         """The download then fails for the version the user expects. The number of requests is limited."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         tags = ("v4.3.1", "v4.3.2", "v4.3.3", "v4.3.4", "v4.3.5")
         redirect, _ = github("4.3.5", *tags, unpublished=tags)
@@ -1210,6 +1255,7 @@ class TestReleaseLine:
 
     def test_each_asset_has_its_own_cache_record(self, settings: Settings, github: AnswerGitHub):
         """The newest release can have a file for one asset and none for the other."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         settings.TAILWIND_CLI_SRC_REPO = "someone/my-tailwind"
         redirect, _ = github("4.3.5", "v4.3.4", "v4.3.5")
@@ -1217,6 +1263,7 @@ class TestReleaseLine:
 
         settings.TAILWIND_CLI_ASSET_NAME = "first"
         assert get_version()[0] == "4.3.5"
+
         settings.TAILWIND_CLI_ASSET_NAME = "second"
         assert get_version()[0] == "4.3.4"
 
@@ -1228,6 +1275,7 @@ class TestReleaseLine:
 
     def test_prereleases_and_other_tags_are_skipped(self, settings: Settings, github: AnswerGitHub):
         """git lists an annotated tag twice, the second time with ^{} for the commit it points at."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         other = ["@tailwindcss/vite@4.4.0", "insiders", "4.4.0", "v4.4", "v4.04.0", "v4.4.0-insiders.0a1b2c"]
         github("4.4.0-beta.1", *other, "v4.4.0-beta.1", "v4.4.0-beta.1^{}", "v4.1.18", "v4.1.18^{}")
@@ -1236,6 +1284,7 @@ class TestReleaseLine:
 
     def test_a_line_without_a_release_is_a_configuration_error(self, settings: Settings, github: AnswerGitHub):
         """The branch v4.99.0 of the fixture is no release."""
+
         settings.TAILWIND_CLI_VERSION = "4.99"
         github("4.3.5", "v4.3.5")
 
@@ -1256,6 +1305,7 @@ class TestReleaseLine:
 
         with pytest.warns(UserWarning, match=rf"newest {line}\.x release of tailwindlabs/tailwindcss.* {expected} "):
             assert get_version()[0] == expected
+
         with pytest.warns(UserWarning):
             get_version()
 
@@ -1265,6 +1315,7 @@ class TestReleaseLine:
         self, settings: Settings, github: AnswerGitHub, mocker: MockerFixture
     ):
         """A login page of the network must not read as "no such release"."""
+
         settings.TAILWIND_CLI_VERSION = "4"
         github("5.0.0")
         mocker.patch("django_tailwind_cli.utils.http.get_content_sync", return_value=b"<html>Sign in</html>")
@@ -1318,6 +1369,7 @@ class TestReleaseLine:
 
         with pytest.raises(ConfigurationError, match="Tailwind CSS 3.x is not supported"):
             get_version()
+
         tags.assert_not_called()
 
     def test_an_own_repository_has_its_own_lines(self, settings: Settings, github: AnswerGitHub):
@@ -1350,6 +1402,7 @@ class TestReleaseLine:
         system_binary: bool,
     ):
         """Nothing is downloaded, and the version numbers of an own build are not those of the repository."""
+
         settings.TAILWIND_CLI_VERSION = "7"
         binary = install_fake_cli(tmp_path / "my-tailwind")
         if system_binary:
@@ -1358,6 +1411,7 @@ class TestReleaseLine:
             mocker.patch("shutil.which", return_value=str(binary))
         else:
             settings.TAILWIND_CLI_PATH = str(binary)
+
         _, tags = github("4.3.5")
 
         assert get_config().version_str == "7"
@@ -1366,6 +1420,7 @@ class TestReleaseLine:
     @pytest.mark.parametrize("value", ["", "4.", "04", "4.01", "v4", " 4", "4.x", "4-beta.1", "4.1.3.1", 4, 4.1])
     def test_other_values_are_no_release_line(self, settings: Settings, value: object):
         """A number is rejected too: 4.10 without quotes is the number 4.1."""
+
         settings.TAILWIND_CLI_VERSION = value
 
         with pytest.raises(ConfigurationError, match="TAILWIND_CLI_VERSION is not a valid version.*'4.1'"):

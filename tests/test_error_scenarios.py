@@ -40,6 +40,7 @@ class TestConfigurationErrorScenarios:
 
     def test_empty_staticfiles_dirs_error(self, settings: LazySettings):
         """Test error when STATICFILES_DIRS is empty."""
+
         settings.STATICFILES_DIRS = []
 
         with pytest.raises(ValueError, match="STATICFILES_DIRS is empty"):
@@ -47,6 +48,7 @@ class TestConfigurationErrorScenarios:
 
     def test_none_staticfiles_dirs_error(self, settings: LazySettings):
         """Test error when STATICFILES_DIRS is None."""
+
         settings.STATICFILES_DIRS = None
 
         with pytest.raises(ValueError, match="STATICFILES_DIRS is empty"):
@@ -54,6 +56,7 @@ class TestConfigurationErrorScenarios:
 
     def test_empty_asset_name_error(self, settings: LazySettings, tmp_path: Path):
         """Test error when TAILWIND_CLI_ASSET_NAME is empty string."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_ASSET_NAME = ""
 
@@ -62,6 +65,7 @@ class TestConfigurationErrorScenarios:
 
     def test_empty_dist_css_error(self, settings: LazySettings, tmp_path: Path):
         """Test error when TAILWIND_CLI_DIST_CSS is empty string."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_DIST_CSS = ""
 
@@ -70,6 +74,7 @@ class TestConfigurationErrorScenarios:
 
     def test_empty_src_repo_error(self, settings: LazySettings, tmp_path: Path):
         """Test error when TAILWIND_CLI_SRC_REPO is empty string."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_SRC_REPO = ""
 
@@ -78,6 +83,7 @@ class TestConfigurationErrorScenarios:
 
     def test_invalid_tailwind_version_error(self, settings: LazySettings, tmp_path: Path):
         """Test error when Tailwind CSS 3.x version is specified."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "3.4.0"
         settings.TAILWIND_CLI_SRC_REPO = "tailwindlabs/tailwindcss"
@@ -87,6 +93,7 @@ class TestConfigurationErrorScenarios:
 
     def test_malformed_version_parsing_error(self, settings: LazySettings, tmp_path: Path):
         """Test error when version string cannot be parsed."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "invalid.version.string"
         settings.TAILWIND_CLI_SRC_REPO = "custom/repo"
@@ -96,7 +103,9 @@ class TestConfigurationErrorScenarios:
 
     def test_missing_base_dir_handling(self, settings: LazySettings, tmp_path: Path):
         """Test handling when BASE_DIR is not properly set."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
+
         # Remove BASE_DIR attribute entirely
         if hasattr(settings, "BASE_DIR"):
             delattr(settings, "BASE_DIR")
@@ -107,6 +116,7 @@ class TestConfigurationErrorScenarios:
 
     def test_invalid_path_configurations(self, settings: LazySettings, tmp_path: Path):
         """Test handling of invalid path configurations."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.BASE_DIR = tmp_path
 
@@ -122,6 +132,7 @@ class TestNetworkErrorScenarios:
 
     def test_version_fetch_timeout_error(self, settings: LazySettings, tmp_path: Path):
         """Test timeout when fetching latest version."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "latest"
         settings.TAILWIND_CLI_REQUEST_TIMEOUT = 0.001  # Very short timeout
@@ -135,6 +146,7 @@ class TestNetworkErrorScenarios:
 
     def test_version_fetch_connection_error(self, settings: LazySettings, tmp_path: Path):
         """Test connection error when fetching latest version."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "latest"
 
@@ -147,6 +159,7 @@ class TestNetworkErrorScenarios:
 
     def test_version_fetch_http_error(self, settings: LazySettings, tmp_path: Path):
         """Test HTTP error when fetching latest version."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "latest"
 
@@ -162,6 +175,7 @@ class TestNetworkErrorScenarios:
 
         `download_cli` forces the download by design, so `build` is the command that reaches this.
         """
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False
@@ -173,6 +187,7 @@ class TestNetworkErrorScenarios:
         self, settings: LazySettings, tmp_path: Path, mocker: MockerFixture
     ):
         """Two builds in the same process: the second must not answer from a stale existence cache."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_AUTOMATIC_DOWNLOAD = False
@@ -198,6 +213,7 @@ class TestNetworkErrorScenarios:
         cli_path = install_fake_cli(get_config().cli_path)
         before = cli_path.read_bytes()
         before_mode = cli_path.stat().st_mode
+
         with patch(
             "django_tailwind_cli.utils.http.download_with_progress",
             side_effect=http.RequestError(message),
@@ -215,7 +231,9 @@ class TestNetworkErrorScenarios:
         settings: LazySettings,
     ):
         """GitHub gets the tag of a release some minutes before its files."""
+
         del settings.TAILWIND_CLI_PATH
+
         with patch(
             "django_tailwind_cli.utils.http.download_with_progress",
             side_effect=http.HTTPError("HTTP 404: Not Found"),
@@ -225,6 +243,7 @@ class TestNetworkErrorScenarios:
 
     def test_version_cache_corruption_handling(self, settings: LazySettings, tmp_path: Path, version_cache_path: Path):
         """Test handling of corrupted version cache."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "latest"
 
@@ -244,6 +263,7 @@ class TestSubprocessErrorScenarios:
 
     def test_build_command_execution_failure(self, settings: LazySettings, tmp_path: Path, capsys: CaptureFixture[str]):
         """Test handling of CLI execution failure during build."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_PATH = tmp_path / ".cli"
@@ -267,6 +287,7 @@ class TestSubprocessErrorScenarios:
 
     def test_cli_binary_not_executable(self, settings: LazySettings, tmp_path: Path):
         """Test handling when CLI binary exists but is not executable."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_PATH = tmp_path / ".cli"
@@ -294,6 +315,7 @@ class TestSubprocessErrorScenarios:
 
     def test_subprocess_permission_denied(self, settings: LazySettings, tmp_path: Path):
         """Test handling of permission denied during subprocess execution."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_PATH = tmp_path / ".cli"
@@ -314,6 +336,7 @@ class TestFileSystemErrorScenarios:
 
     def test_unwritable_cli_directory(self, settings: LazySettings, tmp_path: Path):
         """Test handling when CLI directory is not writable."""
+
         if os.name == "nt":  # Skip on Windows due to permission model differences
             pytest.skip("Permission testing not reliable on Windows")
 
@@ -338,6 +361,7 @@ class TestFileSystemErrorScenarios:
 
     def test_css_output_directory_creation_failure(self, settings: LazySettings, tmp_path: Path):
         """Test handling when CSS output directory cannot be created."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "nonexistent" / "deeply" / "nested" / "assets"]
         settings.TAILWIND_CLI_PATH = tmp_path / ".cli"
@@ -356,6 +380,7 @@ class TestFileSystemErrorScenarios:
 
     def test_source_css_read_permission_error(self, settings: LazySettings, tmp_path: Path):
         """Test handling when source CSS file cannot be read."""
+
         if os.name == "nt":  # Skip on Windows
             pytest.skip("Permission testing not reliable on Windows")
 
@@ -385,6 +410,7 @@ class TestFileSystemErrorScenarios:
 
     def test_temporary_file_creation_failure(self, settings: LazySettings, tmp_path: Path):
         """Test handling when temporary files cannot be created."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
 
         with patch("tempfile.gettempdir") as mock_temp:
@@ -400,6 +426,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_process_manager_cleanup_swallows_terminate_error(self):
         """ProcessManager cleanup must not propagate OSError from terminate()."""
+
         manager = ProcessManager()
 
         # Mock process that raises exception during terminate
@@ -416,6 +443,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_process_manager_names_the_exit_code(self, capsys: CaptureFixture[str], mocker: MockerFixture):
         """The two managers word this differently; consolidating them must not level it."""
+
         mocker.patch("django_tailwind_cli.management.commands._process.time.sleep")
         manager = ProcessManager()
         alive, dead = Mock(), Mock()
@@ -432,6 +460,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_multi_watch_manager_names_which_process_exited(self, capsys: CaptureFixture[str], mocker: MockerFixture):
         """With several watchers running, the bare message would not say which stylesheet died."""
+
         from django_tailwind_cli.management.commands._process import MultiWatchProcessManager
 
         mocker.patch("django_tailwind_cli.management.commands._process.time.sleep")
@@ -452,6 +481,7 @@ class TestConcurrencyErrorScenarios:
     @pytest.mark.parametrize("returncode", [-signal.SIGINT, -signal.SIGTERM])
     def test_a_watcher_stopped_by_a_signal_is_no_failure(self, returncode: int):
         """Ctrl+C reaches the whole process group, so the watchers can end before the manager stops them."""
+
         from django_tailwind_cli.management.commands._process import MultiWatchProcessManager
 
         manager = MultiWatchProcessManager()
@@ -466,6 +496,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_only_the_multi_watch_manager_reports_the_end_of_watching(self, capsys: CaptureFixture[str]):
         """The single-watch path prints this from tailwind.py; the manager must for the multi path."""
+
         from django_tailwind_cli.management.commands._process import MultiWatchProcessManager
 
         done = Mock()
@@ -483,6 +514,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_the_two_managers_word_their_shutdown_differently(self, capsys: CaptureFixture[str]):
         """Class-level text, so a consolidation that only compares methods would drop it."""
+
         from django_tailwind_cli.management.commands._process import MultiWatchProcessManager
 
         ProcessManager()._request_shutdown()
@@ -493,6 +525,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_process_manager_cleanup_escalates_on_wait_timeout(self):
         """ProcessManager cleanup must kill() when terminate() + wait() time out."""
+
         manager = ProcessManager()
 
         # Mock process that times out during wait
@@ -510,6 +543,7 @@ class TestConcurrencyErrorScenarios:
 
     def test_version_cache_race_condition(self, settings: LazySettings, tmp_path: Path):
         """Test handling of version cache race conditions."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "latest"
 
@@ -527,6 +561,7 @@ class TestEdgeCaseScenarios:
 
     def test_extremely_long_paths(self, settings: LazySettings, tmp_path: Path):
         """Test handling of extremely long file paths."""
+
         # Create a very long path (near filesystem limits)
         long_path_component = "a" * 200
         long_path = tmp_path
@@ -547,6 +582,7 @@ class TestEdgeCaseScenarios:
 
     def test_unicode_path_handling(self, settings: LazySettings, tmp_path: Path):
         """Test handling of Unicode characters in file paths."""
+
         unicode_path = tmp_path / "测试目录" / "файлы" / "🎨assets"
 
         settings.BASE_DIR = tmp_path
@@ -564,6 +600,7 @@ class TestEdgeCaseScenarios:
 
     def test_version_parsing_edge_cases(self, settings: LazySettings, tmp_path: Path):
         """Test version parsing with edge case version strings."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
 
         edge_case_versions = [
@@ -586,6 +623,7 @@ class TestEdgeCaseScenarios:
 
     def test_malformed_redirect_urls(self, settings: LazySettings, tmp_path: Path):
         """Test handling of malformed redirect URLs during version fetch."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "latest"
 
@@ -606,6 +644,7 @@ class TestEdgeCaseScenarios:
 
     def test_cache_file_corruption_scenarios(self, settings: LazySettings, tmp_path: Path, version_cache_path: Path):
         """Test various cache file corruption scenarios."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
 
         cache_path = version_cache_path
@@ -627,6 +666,7 @@ class TestEdgeCaseScenarios:
 
     def test_platform_info_edge_cases(self):
         """Test platform information detection edge cases."""
+
         # Test various platform.system() return values
         with patch("platform.system", return_value="Unknown"):
             info = get_platform_info()
@@ -640,6 +680,7 @@ class TestEdgeCaseScenarios:
 
     def test_command_error_handling_decorator_edge_cases(self, settings: LazySettings, tmp_path: Path):
         """Test the command error handling decorator with various exception types."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
 
@@ -653,6 +694,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_command_error_solutions_staticfiles_dirs(self, capsys: CaptureFixture[str]):
         """Test error suggestions for STATICFILES_DIRS issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_command_error_solutions
 
         suggest_command_error_solutions("Error: STATICFILES_DIRS is not configured properly")
@@ -664,6 +706,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_command_error_solutions_base_dir(self, capsys: CaptureFixture[str]):
         """Test error suggestions for BASE_DIR issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_command_error_solutions
 
         suggest_command_error_solutions("Error: BASE_DIR is not properly configured")
@@ -675,6 +718,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_command_error_solutions_tailwind_css_3x(self, capsys: CaptureFixture[str]):
         """Test error suggestions for Tailwind CSS 3.x issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_command_error_solutions
 
         suggest_command_error_solutions("Error: Tailwind CSS 3.x is not supported")
@@ -686,6 +730,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_command_error_solutions_version(self, capsys: CaptureFixture[str]):
         """Test error suggestions for version issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_command_error_solutions
 
         suggest_command_error_solutions("Error: invalid version specified")
@@ -697,6 +742,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_command_error_solutions_no_match(self, capsys: CaptureFixture[str]):
         """Test error suggestions when no specific match is found."""
+
         from django_tailwind_cli.management.commands._errors import suggest_command_error_solutions
 
         suggest_command_error_solutions("Some random error message")
@@ -707,6 +753,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_file_error_solutions_file_not_found(self, capsys: CaptureFixture[str]):
         """Test file error suggestions for file not found issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_file_error_solutions
 
         suggest_file_error_solutions("Error: file not found: /path/to/missing/file.css")
@@ -717,6 +764,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_file_error_solutions_permission_denied(self, capsys: CaptureFixture[str]):
         """Test file error suggestions for permission issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_file_error_solutions
 
         suggest_file_error_solutions("Error: permission denied accessing file")
@@ -727,6 +775,7 @@ class TestErrorSuggestionScenarios:
 
     def test_suggest_file_error_solutions_directory_not_found(self, capsys: CaptureFixture[str]):
         """Test file error suggestions for directory issues."""
+
         from django_tailwind_cli.management.commands._errors import suggest_file_error_solutions
 
         suggest_file_error_solutions("Error: directory not found or invalid")
@@ -743,6 +792,7 @@ class TestSetupCommandScenarios:
         self, settings: LazySettings, tmp_path: Path, capsys: CaptureFixture[str], mocker: MockerFixture
     ):
         """Test setup command when django-tailwind-cli cannot be imported."""
+
         # Without BASE_DIR the setup guide downloads the real CLI into the
         # source tree (tests/.django_tailwind_cli), one binary per version.
         settings.BASE_DIR = tmp_path
@@ -758,6 +808,7 @@ class TestSetupCommandScenarios:
 
     def test_setup_command_missing_staticfiles_dirs(self, settings: LazySettings, capsys: CaptureFixture[str]):
         """Test setup command when STATICFILES_DIRS is not configured."""
+
         settings.STATICFILES_DIRS = []
         settings.INSTALLED_APPS = ["django_tailwind_cli"]
 
@@ -770,6 +821,7 @@ class TestSetupCommandScenarios:
         self, settings: LazySettings, tmp_path: Path, capsys: CaptureFixture[str]
     ):
         """Test setup command when configuration loading fails."""
+
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.INSTALLED_APPS = ["django_tailwind_cli"]
 
@@ -784,6 +836,7 @@ class TestSetupCommandScenarios:
 
     def test_setup_command_success(self, settings: LazySettings, tmp_path: Path, capsys: CaptureFixture[str]):
         """Test successful setup command execution."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.INSTALLED_APPS = ["django_tailwind_cli"]
@@ -813,6 +866,7 @@ class TestSetupUsesTheSharedHelpers:
     @pytest.mark.usefixtures("stub_subprocess_run")
     def test_setup_does_not_call_a_rewritten_source_file_up_to_date(self, capsys: CaptureFixture[str]):
         """A stale managed source.css is rewritten, so reporting it as up to date contradicts that."""
+
         src = get_config().css_entries[0].src_css
         src.parent.mkdir(parents=True, exist_ok=True)
         src.write_text("/* stale, and not what we generate */\n")
@@ -826,6 +880,7 @@ class TestSetupUsesTheSharedHelpers:
     @pytest.mark.usefixtures("stub_subprocess_run")
     def test_the_source_css_gets_the_auto_source_directives(self, settings: LazySettings, mocker: MockerFixture):
         """Writing the file by hand ignored TAILWIND_CLI_AUTO_SOURCE_EXTERNAL_APPS."""
+
         settings.TAILWIND_CLI_AUTO_SOURCE_EXTERNAL_APPS = True
         mocker.patch(
             "django_tailwind_cli.management.commands._source_css.discover_external_app_base_dirs",
@@ -838,12 +893,14 @@ class TestSetupUsesTheSharedHelpers:
 
     def test_the_first_build_runs_from_base_dir(self, stub_subprocess_run: Any, settings: LazySettings):
         """Without cwd, `manage.py tailwind setup` from a subdirectory scans the wrong tree."""
+
         call_command("tailwind", "setup")
 
         assert stub_subprocess_run.call_args.kwargs.get("cwd") == settings.BASE_DIR
 
     def test_an_interrupted_first_build_is_not_a_success(self, mocker: MockerFixture, capsys: CaptureFixture[str]):
         """execute_tailwind_command swallows Ctrl+C, so the guide used to march on to its finale."""
+
         mocker.patch("subprocess.run", side_effect=KeyboardInterrupt)
 
         call_command("tailwind", "setup")
@@ -857,6 +914,7 @@ class TestSetupUsesTheSharedHelpers:
         Only the managed directory gets one — a custom TAILWIND_CLI_PATH is the user's, so the
         fixture's path is cleared here.
         """
+
         del settings.TAILWIND_CLI_PATH
         mocker.patch("django_tailwind_cli.utils.http.download_with_progress", side_effect=write_fake_cli)
 
@@ -866,6 +924,7 @@ class TestSetupUsesTheSharedHelpers:
 
     def test_the_first_build_honours_the_minify_setting(self, stub_subprocess_run: Any, settings: LazySettings):
         """build computes this from the setting; setup hardcoded the default."""
+
         settings.TAILWIND_CLI_AUTOMATIC_MINIFY = False
 
         call_command("tailwind", "setup")
@@ -875,6 +934,7 @@ class TestSetupUsesTheSharedHelpers:
     @pytest.mark.usefixtures("stub_subprocess_run")
     def test_step_five_says_something(self, capsys: CaptureFixture[str]):
         """A step in a status guide that prints nothing reads as broken."""
+
         call_command("tailwind", "setup")
         first = capsys.readouterr().out
 
@@ -887,6 +947,7 @@ class TestSetupUsesTheSharedHelpers:
 
     def test_a_failing_first_build_is_not_a_success(self, mocker: MockerFixture):
         """It printed the failure and returned, so the process exited 0."""
+
         mocker.patch(
             "subprocess.run",
             side_effect=subprocess.CalledProcessError(1, "tailwindcss", stderr="broken css"),
@@ -914,6 +975,7 @@ class TestConfigurationErrorsAreUserErrors:
         self, settings: LazySettings, tmp_path: Path, capsys: CaptureFixture[str]
     ):
         """semver raises a bare ValueError; unwrapped it reads as a bug in the package."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = [tmp_path / "assets"]
         settings.TAILWIND_CLI_VERSION = "4.x"
@@ -927,6 +989,7 @@ class TestConfigurationErrorsAreUserErrors:
 
     def test_it_stays_a_value_error_for_everything_that_catches_one(self, settings: LazySettings, tmp_path: Path):
         """checks.py guards on ValueError, and two dozen tests assert it — the type must not narrow."""
+
         settings.BASE_DIR = tmp_path
         settings.STATICFILES_DIRS = []
 
@@ -959,6 +1022,7 @@ class TestMultipleCssEntries:
     @pytest.mark.usefixtures("stub_subprocess_run")
     def test_setup_reports_each_source_file_on_its_own(self, capsys: CaptureFixture[str]):
         """One entry present, one missing: an aggregated flag drops the line for the present one."""
+
         admin = get_config().css_entries[0].src_css
         admin.parent.mkdir(parents=True, exist_ok=True)
         admin.write_text('@import "tailwindcss";\n')
@@ -981,6 +1045,7 @@ class TestMultipleCssEntries:
         """The point of the bean. Asserting the files exist afterwards proves nothing — build
         recreates whatever setup missed — so this records whether each --input was there when the
         CLI was invoked."""
+
         inputs_present: list[tuple[str, bool]] = []
 
         def record(cmd: list[str], *args: object, **kwargs: object) -> Mock:

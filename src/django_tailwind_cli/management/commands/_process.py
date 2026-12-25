@@ -71,9 +71,11 @@ def lifeline(*, inheritable: bool = False) -> Generator[int]:
     can be at EOF from the start, for example in a parallel `mise run` task. A `tailwind watch`
     child gets an inheritable one through `LIFELINE_ENV`, see `stop_with_lifeline`.
     """
+
     read_fd, write_fd = os.pipe()
     if inheritable:
         os.set_inheritable(read_fd, True)
+
     try:
         yield read_fd
     finally:
@@ -91,6 +93,7 @@ def exported_lifeline() -> Generator[None]:
 
     Django's reloader starts its child with ``close_fds=False``, so the child inherits it.
     """
+
     previous = os.environ.get(LIFELINE_ENV)
     with lifeline(inheritable=True) as read_fd:
         os.environ[LIFELINE_ENV] = str(read_fd)
@@ -108,6 +111,7 @@ def _lifeline_popen_kwargs(read_fd: int) -> dict[str, Any]:
 
     Windows has no ``pass_fds``, so a child there gets no lifeline.
     """
+
     if sys.platform == "win32":
         return {}
     return {"env": {**os.environ, LIFELINE_ENV: str(read_fd)}, "pass_fds": (read_fd,)}
@@ -122,6 +126,7 @@ def stop_with_lifeline() -> None:
     also ends the reloader child. A watch process that exits closes the Tailwind CLI's stdin.
     Without the variable, for example in a `tailwind watch` started from a shell, nothing happens.
     """
+
     fd = os.environ.get(LIFELINE_ENV)
     if fd is None:
         return
@@ -133,6 +138,7 @@ def stop_with_lifeline() -> None:
         except OSError:
             # The descriptor did not survive into this process; there is no lifeline to wait on.
             return
+
         os.kill(os.getpid(), signal.SIGTERM)
 
     threading.Thread(target=wait, daemon=True).start()
@@ -148,6 +154,7 @@ def run_server_with_watchdog(cmd: list[str]) -> None:
     SIGKILL after `_WATCHDOG_KILL_AFTER_S`. The child stays in this process group, so Ctrl+C reaches
     it directly and a debugger in it keeps the terminal.
     """
+
     process: subprocess.Popen[Any] | None = None
     stop_requested = False
 
@@ -160,9 +167,11 @@ def run_server_with_watchdog(cmd: list[str]) -> None:
     # Installed before the spawn: a SIGTERM in between would otherwise end this process alone.
     signal.signal(signal.SIGTERM, stop)
     stop_with_lifeline()
+
     # The child gets no lifeline. Its descriptor is not passed on, so the variable would name nothing.
     env = {key: value for key, value in os.environ.items() if key != LIFELINE_ENV}
     process = subprocess.Popen(cmd, env=env)
+
     # Ignored only after the spawn, because the child would inherit an ignored SIGINT.
     # Ctrl+C signals the whole process group. The child decides how to end, and this process waits.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
@@ -185,6 +194,7 @@ def _terminate_then_kill(process: subprocess.Popen[Any]) -> None:
 
     `Popen.send_signal` skips a process that has exited, so neither call needs a guard.
     """
+
     process.terminate()
     timer = threading.Timer(_WATCHDOG_KILL_AFTER_S, process.kill)
     timer.daemon = True
@@ -193,6 +203,7 @@ def _terminate_then_kill(process: subprocess.Popen[Any]) -> None:
 
 def _is_bun_noise(line: str) -> bool:
     """Return True if the line looks like a Bun native-runtime crash trace."""
+
     return bool(_BUN_NOISE.match(line))
 
 
@@ -203,10 +214,12 @@ def _drain_filtered_stderr(stream: IO[str], is_shutting_down: Callable[[], bool]
     line once `is_shutting_down()` returns True: post-shutdown stderr is not actionable and just
     churns output during cleanup.
     """
+
     with stream:
         for line in stream:
             if is_shutting_down() or _is_bun_noise(line):
                 continue
+
             sys.stderr.write(line)
             sys.stderr.flush()
 
@@ -234,12 +247,14 @@ class _BaseProcessManager:
     @property
     def failure(self) -> str | None:
         """The exit notice of the failed process, if one failed."""
+
         if self.failed_process is None:
             return None
         return self._exit_notice(self.failed_process, self.failed_process.returncode)
 
     def _signal_handler(self, _signum: int, _frame: FrameType | None) -> None:
         """Adapter for signal.signal — delegates to the idempotent shutdown request."""
+
         self._request_shutdown()
 
     def _request_shutdown(self) -> None:
@@ -247,6 +262,7 @@ class _BaseProcessManager:
 
         Cleanup is owned by the entry point's finally.
         """
+
         if self.shutdown_requested:
             return
         click.secho(self._SHUTDOWN_MESSAGE, fg="yellow")
@@ -254,6 +270,7 @@ class _BaseProcessManager:
 
     def _monitor_processes(self) -> None:
         """Monitor running processes. Cleanup is owned by the entry point's finally."""
+
         while True:
             self._check_for_failure()
             if self.shutdown_requested or all(p.poll() is not None for p in self.processes):
@@ -266,6 +283,7 @@ class _BaseProcessManager:
         A process ended by SIGINT or SIGTERM is no failure. Ctrl+C signals the whole process group,
         so the watchers can end before this process stops them.
         """
+
         for process in self.processes:
             if process.poll() not in (None, 0, -signal.SIGINT, -signal.SIGTERM):
                 self.failed_process = process
@@ -276,6 +294,7 @@ class _BaseProcessManager:
 
     def _cleanup_processes(self) -> None:
         """Terminate every managed process, escalating to kill if one will not go."""
+
         running = [process for process in self.processes if process.poll() is None]
         for process in running:
             try:
@@ -283,6 +302,7 @@ class _BaseProcessManager:
             except OSError:
                 # Process might have already exited
                 pass
+
         # One deadline for all of them, so N stubborn processes take 5 seconds, not 5 * N.
         deadline = time.monotonic() + _TERMINATE_TIMEOUT_S
         for process in running:
@@ -300,6 +320,7 @@ class _BaseProcessManager:
         deadline = time.monotonic() + 1
         for thread in self._drain_threads:
             thread.join(timeout=max(0, deadline - time.monotonic()))
+
         self._drain_threads.clear()
         self.processes.clear()
 
@@ -309,6 +330,7 @@ class _BaseProcessManager:
 
     def _exit_notice(self, process: subprocess.Popen[str], returncode: int) -> str:  # noqa: ARG002
         """Describe a process that died on its own. Overridden where the process has a name."""
+
         return f"Process exited with code {returncode}"
 
 
@@ -322,6 +344,7 @@ class ProcessManager(_BaseProcessManager):
             watch_cmd: Command to start Tailwind watch process.
             server_cmd: Command to start Django development server.
         """
+
         # SIGINT propagates as KeyboardInterrupt via Python's default handler.
         # Override SIGTERM only on the main thread — signal.signal() raises
         # ValueError in worker threads (e.g. under Django's autoreloader).
@@ -397,6 +420,7 @@ class MultiWatchProcessManager(_BaseProcessManager):
         Raises:
             CommandError: A watcher ended with a non-zero exit code.
         """
+
         # SIGINT propagates as KeyboardInterrupt via Python's default handler.
         # Override SIGTERM only on the main thread — signal.signal() raises
         # ValueError in worker threads (e.g. under Django's autoreloader).
@@ -440,6 +464,7 @@ class MultiWatchProcessManager(_BaseProcessManager):
                     )
                     thread.start()
                     self._drain_threads.append(thread)
+
                 click.secho(f"Watching '{entry.name}': {entry.src_css}", fg="green")
 
             self._monitor_processes()
@@ -450,6 +475,7 @@ class MultiWatchProcessManager(_BaseProcessManager):
             raise
         finally:
             self._cleanup_processes()
+
         if self.failure:
             raise CommandError(self.failure)
 

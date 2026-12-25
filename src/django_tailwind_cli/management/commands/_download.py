@@ -37,6 +37,7 @@ def ensure_default_gitignore() -> None:
     paths are left alone: we don't own them and a stray .gitignore there
     could conflict with whatever the user is doing.
     """
+
     if getattr(settings, "TAILWIND_CLI_PATH", None):
         return
     if managed_dir().exists():
@@ -45,6 +46,7 @@ def ensure_default_gitignore() -> None:
 
 def _ignore_directory(directory: Path) -> None:
     """Write a ``*`` .gitignore into ``directory``, unless it already has one."""
+
     gitignore = directory / ".gitignore"
     if gitignore.exists():
         return  # Respect whatever the user put there
@@ -58,6 +60,7 @@ def _download_cli_with_progress(url: str, filepath: Path) -> None:
         url: Download URL.
         filepath: Destination file path.
     """
+
     last_progress = 0
 
     def progress_callback(downloaded: int, total_size: int, progress: float) -> None:
@@ -90,11 +93,13 @@ def _is_cli_usable(cli_path: Path) -> bool:
     version bump lands on a path that does not exist yet; for a binary the user supplied,
     ``ensure_cli_binary`` warns about a mismatch before reaching this point.
     """
+
     return cli_path.exists() and os.access(cli_path, os.X_OK)
 
 
 def ensure_cli_binary(*, verbose: bool = False, force_download: bool = False) -> None:
     """Assure that the CLI is loaded with optional verbose logging."""
+
     c = get_config()
 
     if verbose:
@@ -136,6 +141,7 @@ def ensure_cli_binary(*, verbose: bool = False, force_download: bool = False) ->
             raise CommandError(
                 "Automatic download of Tailwind CSS CLI is deactivated. Please download the Tailwind CSS CLI manually."
             )
+
         if verbose:
             click.secho("✅ CLI found, automatic download not needed", fg="green")
         return
@@ -180,6 +186,7 @@ def ensure_daisy_ui_plugin(*, force_download: bool = False) -> None:
     changes. A marker file records which version they hold. A system binary turns off automatic
     downloads, as it does for the CLI; ``force_download`` still fetches the bundles.
     """
+
     c = get_config()
     plugin_dir = c.daisy_ui_plugin_dir
     if plugin_dir is None:
@@ -194,6 +201,7 @@ def ensure_daisy_ui_plugin(*, force_download: bool = False) -> None:
     if not force_download and not c.automatic_download:
         if present:
             return
+
         missing = ", ".join(str(path) for path in files.values() if not path.exists())
         raise CommandError(
             f"daisyUI plugin files are missing: {missing}. Automatic download is deactivated. "
@@ -206,7 +214,9 @@ def ensure_daisy_ui_plugin(*, force_download: bool = False) -> None:
             http.download_with_progress(c.daisy_ui_download_url(name), path, timeout=30)
         except http.RequestError as e:
             raise CommandError(f"Failed to download daisyUI plugin {name}: {e}") from e
+
     (plugin_dir / DAISY_UI_VERSION_MARKER).write_text(f"{c.daisy_ui_version_str}\n")
+
     # ensure_default_gitignore skips this directory when TAILWIND_CLI_PATH is set.
     _ignore_directory(plugin_dir)
 
@@ -216,6 +226,7 @@ def remove_daisy_ui_plugin() -> list[Path]:
 
     Returns the deleted paths.
     """
+
     removed = [
         path for name in (*DAISY_UI_PLUGIN_NAMES, DAISY_UI_VERSION_MARKER) if (path := managed_dir() / name).exists()
     ]
