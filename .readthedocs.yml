@@ -1,16 +1,15 @@
-# Required
 version: 2
 
-# Set the version of Python and other tools you might need
 build:
-  os: ubuntu-22.04
+  os: ubuntu-24.04
   tools:
     python: "3.13"
-
-sphinx:
-  configuration: docs/conf.py
-
-# Optionally declare the Python requirements required to build your docs
-python:
-  install:
-    - requirements: docs/requirements.txt
+  jobs:
+    install:
+      # uv installs the docs group alone; python.install with uv sync would add the dev group.
+      - pip install uv
+    build:
+      html:
+        - uv run --locked --only-group docs zensical build --clean --strict
+        - mkdir -p "$READTHEDOCS_OUTPUT/html"
+        - cp -r site/. "$READTHEDOCS_OUTPUT/html/"

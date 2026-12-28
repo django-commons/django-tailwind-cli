@@ -147,9 +147,8 @@ jobs:
     name: Docs
     runs-on: ubuntu-latest
 
-    # Sphinx reports a missing reference or an unresolvable include as a warning and publishes
-    # anyway, so a plain build would pass on exactly the failures worth catching. -W is the point
-    # of this job; conf.py suppresses the one warning class Pygments cannot help with.
+    # Zensical reports a broken link or anchor as a warning and publishes anyway.
+    # mise run build-docs passes --strict, so those fail here.
     env:
       MISE_PYTHON_VERSION: "3.13"
       MISE_DISABLE_TOOLS: pre-commit,tmux
@@ -170,7 +169,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/uv
-          key: uv-${{ runner.os }}-docs-${{ hashFiles('docs/requirements.txt') }}
+          key: uv-${{ runner.os }}-docs-${{ hashFiles('uv.lock') }}
           restore-keys: uv-${{ runner.os }}-docs-
 
       - name: Build the docs

@@ -301,9 +301,9 @@
 
 - Reverted the decision to store the CLI and the default config file in proper platform dirs.
 
-  * Windows has issues with the paths or sometimes it is not possible to create them.
-  * VSCode Tailwind Plugin relies on the the existance of the config within the current project.
-  * Decision: Create a folder named `.django_tailwind_cli` within the project and store the files there.
+    * Windows has issues with the paths or sometimes it is not possible to create them.
+    * VSCode Tailwind Plugin relies on the the existance of the config within the current project.
+    * Decision: Create a folder named `.django_tailwind_cli` within the project and store the files there.
 
 ## 4.2.2
 
@@ -503,19 +503,19 @@
 ## 2.7.0
 
 - Added more command line arguments to `tailwind runserver` and `tailwind runserver_plus`.
-  - `tailwind runserver`
-    - `--skip-checks` [#69](https://github.com/oliverandrich/django-tailwind-cli/issues/69)
-    - `--noreload`
-    - `--nothreading`
-    - `--ipv6`
-  - `tailwind runserver_plus`
-    - `--noreload`
-    - `--nothreading`
-    - `--ipv6`
-    - `--pdb`
-    - `--ipdb`
-    - `--pm`
-    - `--print-sql`
+    - `tailwind runserver`
+        - `--skip-checks` [#69](https://github.com/oliverandrich/django-tailwind-cli/issues/69)
+        - `--noreload`
+        - `--nothreading`
+        - `--ipv6`
+    - `tailwind runserver_plus`
+        - `--noreload`
+        - `--nothreading`
+        - `--ipv6`
+        - `--pdb`
+        - `--ipdb`
+        - `--pm`
+        - `--print-sql`
 - Fixed [#67](https://github.com/oliverandrich/django-tailwind-cli/issues/67) to fetch the correct
   CLI on the Windows platform.
 - `TAILWIND_CLI_PATH` can also point to a pre-installed binary from a package manager.
@@ -526,9 +526,9 @@
 ## 2.6.0
 
 - Added 'support' for Django 5.0.
-  - Extended the tox configuration to include Django 5.0b1 and beyond.
-  - Added the trove classifiert.
-  - Removed the upper boundary of the django version.
+    - Extended the tox configuration to include Django 5.0b1 and beyond.
+    - Added the trove classifiert.
+    - Removed the upper boundary of the django version.
 
 ## 2.5.0
 
@@ -569,9 +569,9 @@
 
 - Changed default config to support lsp-tailwindcss
 
-  "python3 -m django" was replaced with "python manage.py" so that the dynamic
-  configuration of the content selector in tailwind.config.js also works inside
-  the language server for Tailwind CSS in VSCode, Sublime, etc.
+    "python3 -m django" was replaced with "python manage.py" so that the dynamic
+    configuration of the content selector in tailwind.config.js also works inside
+    the language server for Tailwind CSS in VSCode, Sublime, etc.
 
 ## 2.2.3
 

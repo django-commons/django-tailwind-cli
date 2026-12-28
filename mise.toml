@@ -59,18 +59,16 @@ description = "Run full Python/Django matrix via tox"
 run = "uvx --with tox-uv --with tox-gh-actions tox"
 
 [tasks."build-docs"]
-description = "Build the docs, failing on any Sphinx warning"
-dir = "{{ config_root }}/docs"
-run = "uvx --with-requirements requirements.txt --from sphinx sphinx-build -b html -W -E -a . _build/html"
+description = "Build the docs into site/, failing on any warning"
+run = "uv run --locked --only-group docs zensical build --clean --strict"
 
 [tasks."serve-docs"]
-description = "Serve docs locally with sphinx-autobuild"
-dir = "{{ config_root }}/docs"
-run = "uvx --with-requirements requirements.txt --from sphinx-autobuild sphinx-autobuild . _build/html"
+description = "Serve the docs locally and rebuild them on change"
+run = "uv run --locked --only-group docs zensical serve"
 
 [tasks.clean]
 description = "Remove caches, build artefacts, coverage"
 run = '''
-rm -rf htmlcov/ .coverage .coverage.* .pytest_cache/ .ruff_cache/ docs/_build/ dist/ build/ .tox/ src/*.egg-info
+rm -rf site/ .cache/ htmlcov/ .coverage .coverage.* .pytest_cache/ .ruff_cache/ dist/ build/ .tox/ src/*.egg-info
 find . -type d -name __pycache__ -prune -exec rm -rf {} +
 '''

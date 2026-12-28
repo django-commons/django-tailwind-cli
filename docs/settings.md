@@ -53,11 +53,11 @@ If the path points at a directory, the version is part of the downloaded filenam
 If it points at a binary you placed there yourself, that filename says nothing about its version. `build`, `watch` and `runserver` therefore read the version out of the binary and warn on a mismatch with `TAILWIND_CLI_VERSION` instead of replacing your file. `download_cli` and `remove_cli` keep your file as well.
 To download the official CLI again, point the setting at a directory or remove it.
 
-:::{warning}
-If you use the new option from **2.7.0** but haven't installed a binary before running any of the management commands, these commands will treat the configured path as a directory and create it, if it is missing. Afterwards the official CLI will be downloaded to this path.
+!!! warning
 
-In case you want to use the new behaviour, it is highly recommended to also set the new setting `TAILWIND_CLI_AUTOMATIC_DOWNLOAD` to `False`.
-:::
+    If you use the new option from **2.7.0** but haven't installed a binary before running any of the management commands, these commands will treat the configured path as a directory and create it, if it is missing. Afterwards the official CLI will be downloaded to this path.
+
+    In case you want to use the new behaviour, it is highly recommended to also set the new setting `TAILWIND_CLI_AUTOMATIC_DOWNLOAD` to `False`.
 
 ### TAILWIND_CLI_AUTOMATIC_DOWNLOAD
 
@@ -87,14 +87,14 @@ With the setting enabled and an editable package `extra` installed, the auto-gen
 @source "/absolute/path/to/editable/extra";
 ```
 
-:::{note}
-The directive points at the app base dir, not just its templates. This also covers class names
-embedded in Python files, such as form widget `attrs={"class": "..."}` strings.
-:::
+!!! note
 
-:::{warning}
-This setting only affects the **auto-generated** default source CSS. If you set `TAILWIND_CLI_SRC_CSS` to point at a hand-written CSS file, that file is left untouched — add the `@source` directives yourself if you need them.
-:::
+    The directive points at the app base dir, not just its templates. This also covers class names
+    embedded in Python files, such as form widget `attrs={"class": "..."}` strings.
+
+!!! warning
+
+    This setting only affects the **auto-generated** default source CSS. If you set `TAILWIND_CLI_SRC_CSS` to point at a hand-written CSS file, that file is left untouched — add the `@source` directives yourself if you need them.
 
 The list of external apps is re-evaluated whenever the source CSS is written. When combined with the `tailwind watch` auto-reloader, installing a new app or editing `INSTALLED_APPS` automatically regenerates the declarations and triggers a Tailwind rebuild.
 
@@ -119,9 +119,9 @@ When enabled:
 TAILWIND_CLI_USE_SYSTEM_BINARY = True
 ```
 
-:::{warning}
-`TAILWIND_CLI_USE_SYSTEM_BINARY` is **mutually exclusive** with `TAILWIND_CLI_PATH`. Use one or the other.
-:::
+!!! warning
+
+    `TAILWIND_CLI_USE_SYSTEM_BINARY` is **mutually exclusive** with `TAILWIND_CLI_PATH`. Use one or the other.
 
 ### TAILWIND_CLI_SYSTEM_BINARY_NAME
 
@@ -149,9 +149,9 @@ This setting only changes the default; the `build` command also accepts an expli
 
 Specifies the repository from which the CLI is downloaded. This is useful if you build and publish your own version of the CLI.
 
-:::{warning}
-If you use this option, ensure that you update the `TAILWIND_CLI_VERSION` to match the version of the customized CLI you are using. Additionally, you may need to update the `TAILWIND_CLI_ASSET_NAME` if the asset name is different. See the example below.
-:::
+!!! warning
+
+    If you use this option, ensure that you update the `TAILWIND_CLI_VERSION` to match the version of the customized CLI you are using. Additionally, you may need to update the `TAILWIND_CLI_ASSET_NAME` if the asset name is different. See the example below.
 
 With `TAILWIND_CLI_USE_DAISY_UI = True`, your own CLI loads the daisyUI bundles that the library downloads.
 [tailwind-cli-extra](https://github.com/dobicinaitis/tailwind-cli-extra) is deprecated as a daisyUI source.
@@ -167,14 +167,14 @@ Specifies the name of the asset to download from the repository.
 This option is particularly useful if the customized repository you are using has a different name for the Tailwind CLI asset.
 The library appends the platform, for example `my-tailwindcss-linux-x64`.
 
-:::{note}
-Here is a full example of using a custom repository and asset name:
-```python
-TAILWIND_CLI_SRC_REPO = "your-name/your-tailwind-build"
-TAILWIND_CLI_ASSET_NAME = "my-tailwindcss"
-TAILWIND_CLI_VERSION = "1.2.0"  # a release of that repository
-```
-:::
+!!! note
+
+    Here is a full example of using a custom repository and asset name:
+    ```python
+    TAILWIND_CLI_SRC_REPO = "your-name/your-tailwind-build"
+    TAILWIND_CLI_ASSET_NAME = "my-tailwindcss"
+    TAILWIND_CLI_VERSION = "1.2.0"  # a release of that repository
+    ```
 
 ### TAILWIND_CLI_SRC_CSS
 
@@ -198,6 +198,7 @@ The name of the output file. This file is stored relative to the first element o
 **Default**: `None`
 
 A list of tuples defining multiple CSS source/destination pairs. Each tuple contains:
+
 - Source CSS file path (relative to `BASE_DIR`)
 - Destination CSS file path (relative to `STATICFILES_DIRS[0]`)
 
@@ -212,11 +213,11 @@ TAILWIND_CLI_CSS_MAP = [
 ]
 ```
 
-:::{warning}
-This setting is **mutually exclusive** with `TAILWIND_CLI_SRC_CSS` and `TAILWIND_CLI_DIST_CSS`.
-You cannot use both configuration modes at the same time. If `TAILWIND_CLI_CSS_MAP` is defined,
-the single-file settings will be ignored and a warning will be raised.
-:::
+!!! warning
+
+    This setting is **mutually exclusive** with `TAILWIND_CLI_SRC_CSS` and `TAILWIND_CLI_DIST_CSS`.
+    You cannot use both configuration modes at the same time. If `TAILWIND_CLI_CSS_MAP` is defined,
+    the single-file settings will be ignored and a warning will be raised.
 
 The entry name is derived from the source filename (without extension). This name can be used
 with the `{% tailwind_css %}` template tag to include specific CSS files. Names must therefore be
@@ -281,12 +282,12 @@ Remove the setting to use the official CLI.
 Your own repository does not trigger it.
 Your own binary does not trigger it if its name does not start with `tailwindcss`.
 
-:::{warning}
-The official CLI cannot resolve `@plugin "daisyui";`.
-A source CSS of your own must load the plugin by its path.
-The system check `django_tailwind_cli.W003` reports a file that still loads daisyUI by name.
-See the [migration guide](daisyui.md#3-update-your-own-source-css).
-:::
+!!! warning
+
+    The official CLI cannot resolve `@plugin "daisyui";`.
+    A source CSS of your own must load the plugin by its path.
+    The system check `django_tailwind_cli.W003` reports a file that still loads daisyUI by name.
+    See the [migration guide](daisyui.md#3-update-your-own-source-css).
 
 ### TAILWIND_CLI_DAISY_UI_VERSION
 

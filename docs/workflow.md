@@ -90,46 +90,46 @@ can leave the stylesheet missing from the manifest and cause template rendering 
 ### VS Code Setup
 
 1. **Install Extensions:**
-   - Tailwind CSS IntelliSense
-   - Django Template
-   - Python
+    - Tailwind CSS IntelliSense
+    - Django Template
+    - Python
 
 2. **Workspace Settings:**
 
-   ```json
-   // .vscode/settings.json
-   {
-     "tailwindCSS.includeLanguages": {
-       "django-html": "html"
-     },
-     "tailwindCSS.files.exclude": [
-       "**/.git/**",
-       "**/node_modules/**"
-     ],
-     "files.associations": {
-       "*.html": "django-html"
-     }
-   }
-   ```
+    ```json
+    // .vscode/settings.json
+    {
+      "tailwindCSS.includeLanguages": {
+        "django-html": "html"
+      },
+      "tailwindCSS.files.exclude": [
+        "**/.git/**",
+        "**/node_modules/**"
+      ],
+      "files.associations": {
+        "*.html": "django-html"
+      }
+    }
+    ```
 
 3. **Tasks Configuration:**
 
-   ```json
-   // .vscode/tasks.json
-   {
-     "version": "2.0.0",
-     "tasks": [
-       {
-         "label": "Tailwind Runserver",
-         "type": "shell",
-         "command": "python",
-         "args": ["manage.py", "tailwind", "runserver"],
-         "group": "build",
-         "isBackground": true
-       }
-     ]
-   }
-   ```
+    ```json
+    // .vscode/tasks.json
+    {
+      "version": "2.0.0",
+      "tasks": [
+        {
+          "label": "Tailwind Runserver",
+          "type": "shell",
+          "command": "python",
+          "args": ["manage.py", "tailwind", "runserver"],
+          "group": "build",
+          "isBackground": true
+        }
+      ]
+    }
+    ```
 
 ### PyCharm Setup
 
