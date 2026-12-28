@@ -48,7 +48,12 @@ src/django_tailwind_cli/
 - **Tailwind CSS 4.x only.** There is no config-file-based v3 path left; the default source CSS enables
   automatic source detection from `BASE_DIR`. `@source` adds paths; only `source(none)` disables
   automatic detection in favor of explicitly registered sources.
-- **`mise run build-docs` fails on any Sphinx warning**, which is how a dead cross-reference or a moved `literalinclude` target gets caught — a plain build reports both as warnings and publishes regardless. `docs/conf.py` suppresses only `misc.highlighting_failure`, the class Pygments raises on Tailwind 4 at-rules.
+- **The docs build with [Zensical](https://zensical.org).** `nav` in `zensical.toml` groups the pages;
+  add a new page there. A page includes a file outside `docs/` with `--8<-- "path"`; list that file
+  under `watch`, so `mise run serve-docs` notices its changes. `mise run build-docs` passes `--strict`
+  and fails on a broken link, a broken anchor or a missing include.
+  It does not report two list mistakes, so look at the rendered page. A list needs a blank line above
+  it. Nested content in a list, such as a sub-list or a code block, needs four spaces.
 - **`mise run lint` passes only git-tracked files to its hooks.** It is `pre-commit run --all-files`,
   and pre-commit's idea of "all files" is what git knows about. Ruff skips a module that was never
   `git add`ed, and the run still reports green. `git add` a new file before believing a lint result

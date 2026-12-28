@@ -1,0 +1,80 @@
+[project]
+site_name = "django-tailwind-cli"
+site_url = "https://django-tailwind-cli.readthedocs.io/latest/"
+site_description = "Django and Tailwind integration based on the prebuilt Tailwind CSS CLI."
+site_author = "Oliver Andrich"
+copyright = "2023, Oliver Andrich"
+repo_url = "https://github.com/django-commons/django-tailwind-cli"
+repo_name = "django-commons/django-tailwind-cli"
+edit_uri = "edit/main/docs/"
+# Keeps the addresses of the Sphinx build, such as usage.html.
+use_directory_urls = false
+# Pages in docs/ include these files, which lie outside it.
+watch = [
+  "README.md",
+  "CHANGELOG.md",
+  "CONTRIBUTING.md",
+  "src/django_tailwind_cli/templates/tailwind_cli/base.html",
+]
+nav = [
+  { "Home" = "index.md" },
+  { "Guides" = [
+    "installation.md",
+    "workflow.md",
+    "usage.md",
+    "whitenoise.md",
+    "daisyui.md",
+  ] },
+  { "Reference" = ["settings.md", "template_tags.md", "base_template.md"] },
+  { "Project" = ["contributing.md", "changelog.md"] },
+]
+
+[project.theme]
+language = "en"
+icon.logo = "lucide/wind"
+icon.repo = "fontawesome/brands/github"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+def_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}
+# The pages include files by their path from the project root.
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true

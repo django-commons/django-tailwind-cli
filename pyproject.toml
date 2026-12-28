@@ -58,6 +58,15 @@ dev = [
     "ruff>=0.17.6",
     "ty>=1.1.0",
 ]
+# mise run build-docs and Read the Docs install only this group.
+docs = [
+    # Exact, because Zensical is in beta. Dependabot proposes updates.
+    "zensical==0.1.8",
+]
+
+[tool.uv.dependency-groups]
+# Zensical needs Python 3.11; the package still supports 3.10.
+docs = { requires-python = ">=3.11" }
 
 [build-system]
 requires = ["hatchling", "hatch-vcs"]
